@@ -47,7 +47,8 @@ gateway/                   音源网关
     gdstudio-search.js     按关键词搜索后取址
     kuwo-search.js         酷我搜索与匹配
     kuwo-bodian.js         酷我波点 audioUrl 接口
-    kuwo-mobi.js           酷我移动 convert_url2 接口
+    kuwo-mobi.js           酷我移动 convert_url2 接口（响应要校验 rid / 码率）
+    preview.js             片段识别：按大小与码率估时长，明显短于曲目就判失败
     kuwo-des.js            酷我移动接口的 DES 变种加密（移植自参考实现）
 stream.js                  stream() 入口：补全曲目元数据后交给网关
 test/                      离线测试（mock host + mock fetch）
@@ -136,7 +137,7 @@ scripts/live-check.mjs     实网冒烟脚本（手动运行）
   检测链接同样支持 `kw:`。
 - 喜欢 / 本地歌单：搜索返回时把曲目快照记进 `host.storage` 的 `kuwoTracks`（最多 200 条），
   同时写进 `models.js` 的内存缓存；宿主之后只传 id 也能补齐歌名、歌手、专辑。
-- 歌词：酷我歌词接口未接入，`lyrics()` 对 `kw:` 返回空 LRC，播放器显示「暂无歌词」。
+- 歌词：`lyrics()` 对 `kw:` 调酷我歌词接口 `m.kuwo.cn/newh5/singles/songinfoandlrc`，把 `lrclist[].time`（秒）转成 LRC 时间戳；这个接口没有翻译歌词，失败时返回空 LRC。
 
 ## 歌手页专辑补全（QQ）
 
@@ -211,6 +212,10 @@ export default {
 - **网络错误、超时、5xx、返回体无法解析**抛错，网关计入熔断。
 - 4xx（例如 GDStudio 对不支持的 source 返回 400）视为软失败，返回 `null`。
 - 音源只返回候选地址，**不负责探测**；探测由网关统一做。
+- **拿到地址不等于拿到整首歌**：酷我对无版权曲目会换成广告（约 11 秒）或试听（120 秒），
+  `preview.js` 负责识别（<30 秒、120 秒试听窗口、或不足曲目一半），片段一律按 `null`
+  处理，让网关继续找下一个音源。阈值不能按「接近曲目时长」定：同一首歌在不同平台的
+  版本长度本来就会差（实测酷我 200 秒 / 网易云 253 秒是同一首）。
 
 ## 网关算法
 

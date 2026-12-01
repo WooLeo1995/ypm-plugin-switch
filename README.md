@@ -47,7 +47,7 @@ This only applies to **track** search; playlist, album and artist pages are unaf
 - For title-only searches, if the first page is all covers (the title or album says Cover / 翻自 / 原唱 and the original artist is not on the page), the plugin also switches to Kuwo so the original is ranked first.
 - Fallback results are not mixed with NetEase results: once a query falls back, the first page and all later pages come from Kuwo, so the two offset schemes cannot interleave.
 - If Kuwo has no matching result either, the original NetEase results are kept instead of showing an empty page.
-- Kuwo tracks can be played, liked and added to local playlists; their metadata is cached. Kuwo lyric endpoints are not wired up, so the player shows "No lyrics" for them.
+- Kuwo tracks can be played, liked and added to local playlists; their metadata is cached. Their lyrics come from Kuwo's lyric endpoint (there is no translation track); when that call fails the player shows "No lyrics".
 
 ### Local playlists
 
@@ -164,6 +164,7 @@ No. Saving stores only a basic playlist snapshot in the plugin data directory; n
 ## Privacy and compliance
 
 - **No sign-in**: no account credentials, cookies, tokens or passwords are requested or stored; catalog requests use the anonymous eapi.
+- **Clip detection**: Kuwo does not fail for unlicensed tracks; it swaps in an ad or a preview. The mobile route rejects a reply whose `rid` differs from the requested one or whose bitrate is below 32 kbps; the Bodian route estimates duration from file size and bitrate and rejects clips under 30 seconds, a 100-135 second reply for a track longer than three minutes (Kuwo's fixed 120-second preview), or anything under half the track length. Version-length differences across platforms are left alone.
 - **Pre-playback probing**: only a lightweight probe is sent to a candidate link (`HEAD`, or a one-byte `Range GET` when needed); the full audio is never read.
 - **Minimal network access**: the plugin only contacts the domains declared in `plugin.json` (NetEase eapi, GDStudio, NetEase CDN, Kuwo search / Bodian / mobile / CDN).
 - **No downloads, no audio redistribution**: the plugin resolves links and probes their availability; playback is done by the host player. It bundles, caches and redistributes no audio files.

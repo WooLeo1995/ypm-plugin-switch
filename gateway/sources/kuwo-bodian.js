@@ -2,6 +2,7 @@
 // 链路移植自参考插件的 src/unblock.js，仅把 qplayer.call 换成宿主 fetch 与 host.crypto.md5。
 import { budget, getJson } from "./http.js";
 import { findKuwoTrack, ridOf } from "./kuwo-search.js";
+import { looksLikePreview, secondsOf } from "./preview.js";
 import { kuwoBr } from "../quality.js";
 
 const AD_URL = "https://bd-api.kuwo.cn/api/service/advert/watch"
@@ -77,11 +78,18 @@ export default {
     const audio = data.data || {};
     const url = String(audio.audioHttpsUrl || audio.audioUrl || "").replace(/^http:\/\//i, "https://");
     if (!/^https:\/\//i.test(url)) return null;
+    const bitRate = Number(audio.bitrate) || 0;
+    const size = sizeOf(audio.size);
+    // 没有版权时波点会给 120 秒试听，而不是报错；按大小估时长，明显短于曲目就当失败。
+    if (looksLikePreview(size, bitRate, ctx?.track?.duration)) {
+      console.warn(`[switch] kuwo-bodian ${rid}: preview only (${Math.round(secondsOf(size, bitRate))}s)`);
+      return null;
+    }
     return {
       url,
       type: "mp3",
-      bitRate: Number(audio.bitrate) || 0,
-      size: sizeOf(audio.size),
+      bitRate,
+      size,
     };
   },
 };

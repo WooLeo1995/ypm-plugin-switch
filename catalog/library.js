@@ -1,7 +1,7 @@
 // 匿名曲库：搜索、发现、详情、歌词。所有请求都走 eapi，无需登录。
 import { api, fail, id } from "./client.js";
 import * as model from "./models.js";
-import { containsOriginalArtist, coverOnlyHint, forgetFallbackQuery, hasRelevantTrack, isFallbackQuery, isKuwoAlbumId, isKuwoTrackId, kuwoAlbumDetail, rememberFallbackQuery, searchKuwoTracks } from "./kuwo.js";
+import { containsOriginalArtist, coverOnlyHint, forgetFallbackQuery, hasRelevantTrack, isFallbackQuery, isKuwoAlbumId, isKuwoTrackId, kuwoAlbumDetail, kuwoLyrics, rememberFallbackQuery, searchKuwoTracks } from "./kuwo.js";
 import { isQqAlbumId, isQqTrackId, qqAlbumDetail, qqAlbumsForArtist, qqArtist, qqLyrics } from "./qq.js";
 import { artistNameOf, isArtistLink } from "./links.js";
 import { artistsOverlap, normalizeName } from "../gateway/match.js";
@@ -280,8 +280,8 @@ export async function artist({ id: value }) {
 export async function lyrics({ id: value }) {
   // QQ 专辑里的曲目走 QQ 的匿名歌词接口。
   if (isQqTrackId(value)) return qqLyrics(value);
-  // 酷我搜索兜底的曲目没有接入歌词接口；返回空歌词，由播放器显示「暂无歌词」。
-  if (isKuwoTrackId(value)) return { lrc: "", translation: "" };
+  // 酷我搜索兜底的曲目按 kw:<rid> 走酷我歌词接口。
+  if (isKuwoTrackId(value)) return kuwoLyrics(value);
   const data = await api("/api/song/lyric", {
     id: id(value), tv: -1, lv: -1, rv: -1, kv: -1, _nmclfl: 1,
   });

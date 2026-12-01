@@ -6,6 +6,30 @@ import { encryptQuery } from "./kuwo-des.js";
 const MOBI_URL = "https://mobi.kuwo.cn/mobi.s";
 const SOURCE = "kwplayer_ar_5.1.0.0_B_jiakong_vh.apk";
 
+/**
+ * 解析 convert_url2 的文本响应。
+ *
+ * 无版权 / 无权益时这个接口不报错，而是把资源换成一段约 11 秒的广告：返回体里的
+ * `rid` 变成广告自己的 rid（实测 260839262），`bitrate` 从 128 / 320 掉到 1。
+ * 只看「有没有 url=」会把广告当成歌播，所以这两个字段都要校验。
+ */
+export function readMobiReply(textBody, rid) {
+  const body = String(textBody || "");
+  const url = (/url=(https?:\/\/[^\s\r\n]+)/.exec(body) || [])[1] || "";
+  if (!url) return { ok: false, reason: "no-url" };
+
+  const returnedRid = (/rid=(\d+)/.exec(body) || [])[1] || "";
+  if (returnedRid && returnedRid !== String(rid)) {
+    return { ok: false, reason: `substituted:${returnedRid}` };
+  }
+
+  const bitRate = Number((/bitrate=(\d+)/.exec(body) || [])[1]) || 0;
+  if (bitRate > 0 && bitRate < 32) return { ok: false, reason: `placeholder:${bitRate}` };
+
+  // 实测把 http 换成 https 后同一 CDN 仍可播放。
+  return { ok: true, url: url.replace(/^http:\/\//i, "https://"), bitRate };
+}
+
 export default {
   id: "kuwo-mobi",
   family: "kuwo",
@@ -32,15 +56,12 @@ export default {
       headers: { "User-Agent": "okhttp/3.10.0" },
       timeout: budget(ctx),
     });
-    const textBody = String(body || "");
-    const match = /url=(https?:\/\/[^\s\r\n]+)/.exec(textBody);
-    if (!match) return null;
-    const bitRate = Number((/bitrate=(\d+)/.exec(textBody) || [])[1]) || 0;
-    return {
-      // 实测把 http 换成 https 后同一 CDN 仍可播放。
-      url: match[1].replace(/^http:\/\//i, "https://"),
-      type: "mp3",
-      bitRate,
-    };
+
+    const reply = readMobiReply(body, rid);
+    if (!reply.ok) {
+      console.warn(`[switch] kuwo-mobi ${rid}: ${reply.reason}`);
+      return null;
+    }
+    return { url: reply.url, type: "mp3", bitRate: reply.bitRate };
   },
 };

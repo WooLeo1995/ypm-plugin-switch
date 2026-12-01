@@ -1,7 +1,7 @@
 // 酷我搜索兜底：网易云曲库搜不到时，用酷我曲库补结果。
 // 结果 id 形如 kw:<rid>，播放时网关直接按 rid 取址，不再依赖歌名关键词匹配。
 import { searchKuwoKt } from "../gateway/sources/kuwo-search.js";
-import { getText } from "../gateway/sources/http.js";
+import { getJson, getText } from "../gateway/sources/http.js";
 import { artistLink } from "./links.js";
 import { normalizeName, versionKey } from "../gateway/match.js";
 import * as model from "./models.js";
@@ -445,4 +445,46 @@ export async function searchKuwoTracks({ query, offset = 0 } = {}) {
     more: total ? start + tracks.length < total : rows.length >= PAGE,
     total,
   };
+}
+
+const LYRIC_API = "https://m.kuwo.cn/newh5/singles/songinfoandlrc";
+const LYRIC_HEADERS = {
+  "User-Agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 Chrome/124.0.0.0 Safari/537.36",
+  Referer: "https://www.kuwo.cn/",
+};
+
+/** 秒（接口里是 "12.34" 这样的字符串）→ LRC 时间戳 "[00:12.34]"。 */
+function lrcStamp(seconds) {
+  const value = Number(seconds);
+  if (!Number.isFinite(value) || value < 0) return "";
+  const minutes = Math.floor(value / 60);
+  const rest = value - minutes * 60;
+  return `[${String(minutes).padStart(2, "0")}:${rest.toFixed(2).padStart(5, "0")}]`;
+}
+
+/**
+ * 酷我歌词。接口返回 `{ data: { lrclist: [{ lineLyric, time }] } }`，time 是秒。
+ * 这个接口没有翻译歌词；拿不到时返回空，由播放器显示「暂无歌词」。
+ */
+export async function kuwoLyrics(value) {
+  const rid = String(value ?? "").replace(/^kw:/, "");
+  if (!/^\d+$/.test(rid)) return { lrc: "", translation: "" };
+  try {
+    const data = await getJson(`${LYRIC_API}?musicId=${rid}`, {
+      headers: LYRIC_HEADERS,
+      timeout: 8000,
+      retries: 0,
+    });
+    const rows = Array.isArray(data?.data?.lrclist) ? data.data.lrclist : [];
+    const lines = [];
+    for (const row of rows) {
+      const stamp = lrcStamp(row?.time);
+      const text = String(row?.lineLyric ?? "").replace(/\s+/g, " ").trim();
+      if (stamp && text) lines.push(`${stamp}${text}`);
+    }
+    return { lrc: lines.join("\n"), translation: "" };
+  } catch (error) {
+    console.warn("[switch] kuwo lyric failed:", error?.message || error);
+    return { lrc: "", translation: "" };
+  }
 }

@@ -49,7 +49,7 @@ function stubBodian(r, { code = 200, audioUrl = BODIAN_URL } = {}) {
   r.route("bd-api.kuwo.cn/api/service/advert/watch", () => json({ code: 200 }));
   r.route("bd-api.kuwo.cn/api/play/music/v2/audioUrl", () => json({
     code,
-    data: { audioUrl, audioHttpsUrl: audioUrl, bitrate: 320, size: "4.2MB" },
+    data: { audioUrl, audioHttpsUrl: audioUrl, bitrate: 320, size: "10.7MB" },
   }));
 }
 
@@ -146,7 +146,7 @@ test("prefer 与停用开关：酷我优先 / GDStudio 优先 / 单族停用", a
     type: "mp3",
     quality: "high",
     bitRate: 320,
-    size: Math.round(4.2 * 1024 ** 2),
+    size: Math.round(10.7 * 1024 ** 2),
   });
 
   // 2) GDStudio 优先：即使酷我可用也先走 GDStudio。
@@ -491,7 +491,7 @@ test("波点签名：按排序后的查询串做 md5，320/128 档位与时间�
   });
   assert.equal(result.url, BODIAN_URL);
   assert.equal(result.bitRate, 320);
-  assert.equal(result.size, Math.round(4.2 * 1024 ** 2));
+  assert.equal(result.size, Math.round(10.7 * 1024 ** 2));
 
   const request = r.requests.find((item) => item.url.includes("/api/play/music/v2/audioUrl"));
   const url = new URL(request.url);
@@ -512,7 +512,7 @@ test("波点签名：按排序后的查询串做 md5，320/128 档位与时间�
   r.route("bd-api.kuwo.cn/api/service/advert/watch", () => networkError("ad down"));
   r.route("bd-api.kuwo.cn/api/play/music/v2/audioUrl", () => json({
     code: 200,
-    data: { audioUrl: BODIAN_URL, audioHttpsUrl: BODIAN_URL, bitrate: 320, size: "4.2MB" },
+    data: { audioUrl: BODIAN_URL, audioHttpsUrl: BODIAN_URL, bitrate: 320, size: "10.7MB" },
   }));
   r.requests.length = 0;
   const again = await kuwoBodian.resolve({

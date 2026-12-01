@@ -107,7 +107,7 @@ function stubKuwo(r) {
   r.route("bd-api.kuwo.cn/api/service/advert/watch", () => json({ code: 200 }));
   r.route("bd-api.kuwo.cn/api/play/music/v2/audioUrl", () => json({
     code: 200,
-    data: { audioUrl: BODIAN_URL, audioHttpsUrl: BODIAN_URL, bitrate: 320, size: "1MB" },
+    data: { audioUrl: BODIAN_URL, audioHttpsUrl: BODIAN_URL, bitrate: 320, size: "10MB" },
   }));
 }
 
@@ -252,7 +252,7 @@ test("album：QQ 演唱会专辑补 (Live)，并能在酷我匹配到同一场�
   r.route("bd-api.kuwo.cn/api/service/advert/watch", () => json({ code: 200 }));
   r.route("bd-api.kuwo.cn/api/play/music/v2/audioUrl", () => json({
     code: 200,
-    data: { audioUrl: BODIAN_URL, audioHttpsUrl: BODIAN_URL, bitrate: 320, size: "1MB" },
+    data: { audioUrl: BODIAN_URL, audioHttpsUrl: BODIAN_URL, bitrate: 320, size: "10MB" },
   }));
 
   const stream = await r.plugin.stream({ id: "qq:001qMznX27lfgD", quality: "high" });

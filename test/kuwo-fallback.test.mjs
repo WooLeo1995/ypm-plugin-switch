@@ -45,7 +45,7 @@ function stubBodian(r, url = "https://bd-er.kuwo.cn/test.mp3") {
   r.route("bd-api.kuwo.cn/api/service/advert/watch", () => json({ code: 200 }));
   r.route("bd-api.kuwo.cn/api/play/music/v2/audioUrl", () => json({
     code: 200,
-    data: { audioUrl: url, audioHttpsUrl: url, bitrate: 320, size: "4.2MB" },
+    data: { audioUrl: url, audioHttpsUrl: url, bitrate: 320, size: "8.4MB" },
   }));
 }
 
@@ -509,7 +509,7 @@ test("stream：kw:<rid> 绕过网易云详情和酷我关键词搜索，直接�
     type: "mp3",
     quality: "high",
     bitRate: 320,
-    size: Math.round(4.2 * 1024 ** 2),
+    size: Math.round(8.4 * 1024 ** 2),
   });
   assert.deepEqual(hosts(r.requests), ["bd-api.kuwo.cn", "bd-api.kuwo.cn", "bd-er.kuwo.cn"]);
   assert.ok(!r.requests.some((request) => request.url.includes("interfacepc.music.163.com")));
@@ -584,10 +584,27 @@ test("持久化：重启后仍能用落盘的酷我元数据加入歌单", async
   assert.equal(plain(local.tracks[0]).name, "冷门情歌");
 });
 
-test("歌词：kw:<rid> 返回空歌词且不发网易云请求", async () => {
+test("歌词：kw:<rid> 走酷我歌词接口，不发网易云请求", async () => {
   const r = await runtime();
+  r.route("m.kuwo.cn/newh5/singles/songinfoandlrc", () => json({
+    data: {
+      lrclist: [
+        { lineLyric: "晴天 - 周杰伦", time: "0.0" },
+        { lineLyric: "故事的小黄花", time: "12.34" },
+      ],
+    },
+  }));
   const before = r.requests.length;
   const lyrics = await r.plugin.lyrics({ id: "kw:777" });
-  assert.deepEqual(plain(lyrics), { lrc: "", translation: "" });
-  assert.equal(r.requests.length, before);
+  assert.deepEqual(plain(lyrics), {
+    lrc: "[00:00.00]晴天 - 周杰伦\n[00:12.34]故事的小黄花",
+    translation: "",
+  });
+  assert.deepEqual(hosts(r.requests.slice(before)), ["m.kuwo.cn"]);
+});
+
+test("歌词：酷我歌词接口失败时仍是空歌词", async () => {
+  const r = await runtime();
+  r.route("m.kuwo.cn/newh5/singles/songinfoandlrc", () => status(500));
+  assert.deepEqual(plain(await r.plugin.lyrics({ id: "kw:777" })), { lrc: "", translation: "" });
 });
