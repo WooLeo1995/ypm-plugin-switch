@@ -105,5 +105,7 @@
   "默认会先探测直链是否真的可播；打开后直接采信音源返回值，可能遇到失效链接": "Standardmäßig wird der Direktlink geprüft. Wenn aktiviert, wird das Ergebnis der Quelle ungeprüft übernommen und kann veraltet sein",
   "默认喜欢歌单不能改名或删除": "Die Standard-Playlist „Lieblingstitel“ kann nicht umbenannt oder gelöscht werden",
   "专辑暂不可用": "Album nicht verfügbar",
-  "歌手暂不可用": "Künstler nicht verfügbar"
+  "歌手暂不可用": "Künstler nicht verfügbar",
+  "专辑页只包含我的歌单": "Album-Seite nur mit meinen eigenen Listen",
+  "打开后，音乐库「专辑」只归类「我喜欢的音乐」和你自建的歌单；关闭时还包括收藏的网易云歌单（曲目需要现拉，专辑可能很多）。": "Wenn aktiv, gruppiert die Registerkarte „Alben“ der Bibliothek nur „Lieblingstitel“ und deine eigenen Playlists; wenn aus, auch gespeicherte NetEase-Playlists (deren Titel werden bei Bedarf geladen und können viele Alben hinzufügen)."
 }

@@ -487,3 +487,25 @@ export async function like({ id, on } = {}) {
   if (appendTracks(latest, target, [trackId], known, { newestFirst: true })) save(latest);
   return {};
 }
+
+// ── 音乐库「专辑」的数据来源 ─────────────────────────────────────────────
+// 分组逻辑在 albums.js：这里只交出只读视图。喜欢歌单与自建歌单的曲目快照就在本地；
+// 收藏的歌单只存了卡片元数据，曲目要宿主另拉。
+
+export function albumSources() {
+  const state = load();
+  const liked = ensureLiked(state);
+  const local = state.items
+    .filter((item) => !item.fixed)
+    .slice()
+    .sort((left, right) => (right.createdAt - left.createdAt) || 0)
+    .map((item) => item.tracks);
+  return { liked: liked.tracks, local };
+}
+
+export function savedAlbumSources() {
+  return loadSaved().items
+    .slice()
+    .sort((left, right) => (right.savedAt - left.savedAt) || 0)
+    .map((item) => ({ id: item.id, trackCount: item.trackCount }));
+}

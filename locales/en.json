@@ -105,5 +105,7 @@
   "默认会先探测直链是否真的可播；打开后直接采信音源返回值，可能遇到失效链接": "By default the direct link is probed to confirm it plays; when enabled, the source result is trusted directly and may be a stale link",
   "默认喜欢歌单不能改名或删除": "The default Liked Songs playlist cannot be renamed or deleted",
   "专辑暂不可用": "Album unavailable",
-  "歌手暂不可用": "Artist unavailable"
+  "歌手暂不可用": "Artist unavailable",
+  "专辑页只包含我的歌单": "Albums page only includes my own lists",
+  "打开后，音乐库「专辑」只归类「我喜欢的音乐」和你自建的歌单；关闭时还包括收藏的网易云歌单（曲目需要现拉，专辑可能很多）。": "When on, the library's Albums tab only groups Liked Songs and the playlists you created; when off it also includes saved NetEase playlists (their tracks are fetched on demand, and they can add many albums)."
 }

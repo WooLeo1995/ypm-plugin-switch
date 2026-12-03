@@ -105,5 +105,7 @@
   "默认会先探测直链是否真的可播；打开后直接采信音源返回值，可能遇到失效链接": "Par défaut, le lien direct est testé pour vérifier qu’il est lisible ; si activé, le résultat de la source est accepté tel quel et peut être obsolète",
   "默认喜欢歌单不能改名或删除": "La playlist par défaut « Titres aimés » ne peut pas être renommée ni supprimée",
   "专辑暂不可用": "Album indisponible",
-  "歌手暂不可用": "Artiste indisponible"
+  "歌手暂不可用": "Artiste indisponible",
+  "专辑页只包含我的歌单": "Page Albums : uniquement mes propres listes",
+  "打开后，音乐库「专辑」只归类「我喜欢的音乐」和你自建的歌单；关闭时还包括收藏的网易云歌单（曲目需要现拉，专辑可能很多）。": "Activé, l'onglet Albums de la bibliothèque ne regroupe que les titres « J'aime » et les playlists que vous avez créées ; désactivé, il inclut aussi les playlists NetEase enregistrées (leurs titres sont récupérés à la demande et peuvent ajouter de nombreux albums)."
 }

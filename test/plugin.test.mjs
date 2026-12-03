@@ -113,6 +113,7 @@ test("plugin.json：导航包含首页与喜欢页且不出现其它登录页，
     "skipVerify",
     "disableGdstudio",
     "disableKuwo",
+    "mineOnly",
   ]);
   const byKey = Object.fromEntries(manifest.settings.map((item) => [item.key, item]));
   assert.equal(byKey.quality.type, "select");
@@ -120,7 +121,7 @@ test("plugin.json：导航包含首页与喜欢页且不出现其它登录页，
   assert.deepEqual(byKey.quality.options.map((option) => option.value), ["", "standard", "high", "lossless"]);
   assert.deepEqual(byKey.prefer.options.map((option) => option.value), ["auto", "gdstudio", "kuwo"]);
   assert.equal(byKey.prefer.default, "auto");
-  for (const key of ["skipVerify", "disableGdstudio", "disableKuwo"]) {
+  for (const key of ["skipVerify", "disableGdstudio", "disableKuwo", "mineOnly"]) {
     assert.equal(byKey[key].type, "boolean");
     // 布尔项「未设置」与「关闭」都是空串，因此不写 default。
     assert.equal(byKey[key].default, undefined, `${key} 不应有 default`);
@@ -154,15 +155,16 @@ test("index.js：宿主函数齐全，且不导出任何登录能力", async () 
     "album", "artist", "playlist", "lyrics", "stream",
     "playlists", "createPlaylist", "renamePlaylist", "deletePlaylist",
     "addToPlaylist", "removeFromPlaylist", "movePlaylistTrack",
-    "liked", "isLiked", "like", "savePlaylist",
+    "liked", "isLiked", "like", "savedAlbums", "savePlaylist",
     "trackMenu", "menuAction", "testConnection",
   ]) {
     assert.equal(typeof api[name], "function", `缺少导出 ${name}`);
   }
-  // playlists / liked / isLiked / like 是本地歌单能力，不是登录态能力；其余登录相关导出必须不存在。
+  // playlists / liked / isLiked / like / savedAlbums 都是本地数据推导出来的，不是登录态能力：
+  // savedAlbums 由喜欢的歌按专辑归类（不导出 saveAlbum，专辑本身不可收藏）；其余登录相关导出必须不存在。
   for (const name of [
     "account", "signIn", "signOut", "recent",
-    "savedAlbums", "saveAlbum", "login", "logout", "user", "cloud",
+    "saveAlbum", "login", "logout", "user", "cloud",
   ]) {
     assert.equal(name in api, false, `不应导出登录能力 ${name}`);
   }

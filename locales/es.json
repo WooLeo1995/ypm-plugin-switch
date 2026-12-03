@@ -105,5 +105,7 @@
   "默认会先探测直链是否真的可播；打开后直接采信音源返回值，可能遇到失效链接": "De forma predeterminada se comprueba que el enlace directo se pueda reproducir; si se activa, se acepta el resultado de la fuente y puede ser un enlace caducado",
   "默认喜欢歌单不能改名或删除": "La playlist predeterminada «Canciones que te gustan» no se puede renombrar ni eliminar",
   "专辑暂不可用": "Álbum no disponible",
-  "歌手暂不可用": "Artista no disponible"
+  "歌手暂不可用": "Artista no disponible",
+  "专辑页只包含我的歌单": "La página de álbumes solo incluye mis listas",
+  "打开后，音乐库「专辑」只归类「我喜欢的音乐」和你自建的歌单；关闭时还包括收藏的网易云歌单（曲目需要现拉，专辑可能很多）。": "Si está activado, la pestaña Álbumes de la biblioteca solo agrupa «Me gusta» y las listas que creaste; si está desactivado, incluye también las listas guardadas de NetEase (sus canciones se descargan al usarlas y pueden añadir muchos álbumes)."
 }

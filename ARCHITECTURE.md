@@ -72,6 +72,7 @@ scripts/live-check.mjs     实网冒烟脚本（手动运行）
 | `liked({ offset })` | 「我喜欢的音乐」分页（每页 50，新→旧） |
 | `isLiked({ ids })` | `{ id: boolean }`，决定爱心是否点亮 |
 | `like({ id, on })` | 加入 / 移出「我喜欢的音乐」 |
+| `savedAlbums({ offset })` | 音乐库「专辑」页：喜欢的歌、自建歌单、收藏歌单里的歌按 `album.id` 归类（每页 50） |
 | `savePlaylist({ id, on })` | 收藏 / 取消收藏某个网易云歌单（只存卡片元数据） |
 | `trackPlaylists({ trackId })` | 可选能力：这首歌已在哪些歌单里。上游当前只跳过「当前歌单」，尚未接入该能力；保留给后续宿主使用 |
 | `lyrics({ id })` | 原文 + 翻译 LRC |
@@ -80,7 +81,24 @@ scripts/live-check.mjs     实网冒烟脚本（手动运行）
 | `testConnection({ settings })` | 3.1.0+，逐个音源自检 |
 
 **不导出** `account` / `signIn` / `signOut` / `recent` 等账号能力，安装后不会出现登录入口；
-这里导出的 `liked` / `playlists` / `like` 都是本地实现，不依赖任何账号。
+这里导出的 `liked` / `playlists` / `like` / `savedAlbums` 都是本地实现，不依赖任何账号——
+`savedAlbums` 由喜欢的歌推导，不是账号里收藏的专辑（也不导出 `saveAlbum`）。
+
+## 音乐库的「专辑」
+
+没有账号，也就没有「收藏专辑」：`savedAlbums({ offset })` 把资料库里的歌按 `album.id` 归类后返回，
+每张唱片给出 `id / name / imageUrl / artists / trackCount`。资料库有三个来源，按这个顺序合并、同一张专辑只留一张：
+
+1. 「我喜欢的音乐」的曲目快照；
+2. 自建歌单的曲目快照（按创建时间从新到旧）；
+3. 收藏的网易云歌单：设置 `mineOnly` 为真时整支跳过（不拉取、也不列出）；否则只存了卡片元数据，
+   曲目要现拉（`playlist({ id })`），所以按歌单缓存在 `catalog/albums.js`
+   的进程内映射里，键是歌单 id、值是曲目数 + 专辑卡片；曲目数变了才重拉。第一次用到时最多等 8 秒
+   （并发 3），没拉完的在后台继续，宿主下一次刷新资料库就能看到。
+   合并结果按 15 秒快照返回：宿主会按 `offset` 连续取很多页，同一份顺序才不会重复或漏专辑。
+
+曲目快照里的专辑没有艺人，用歌曲的艺人补；封面取歌曲快照里的专辑封面。专辑详情与曲目仍由 `album({ id })` 提供
+（宿主打开专辑页时再拉，顺便补上发行日期），播放走网关。不导出 `saveAlbum`：专辑不可收藏，专辑页也就不会出现收藏按钮。
 
 ## 本地歌单
 
@@ -259,6 +277,7 @@ resolveStream({ track, quality })
 | `skipVerify` | boolean | `""` | 跳过播放前校验（不推荐） |
 | `disableGdstudio` | boolean | `""` | 停用 GDStudio 音源 |
 | `disableKuwo` | boolean | `""` | 停用酷我音源 |
+| `mineOnly` | boolean | `""` | 音乐库「专辑」只包含喜欢的音乐与自建歌单（不拉取、也不列出收藏的歌单） |
 
 布尔项的「未设置」和「关闭」都是 `""`，所以一律用「停用 / 跳过」这种默认为假的语义。
 

@@ -2,6 +2,7 @@
 import { t } from "./i18n.js";
 import { fail } from "./catalog/client.js";
 import * as library from "./catalog/library.js";
+import { savedAlbums } from "./catalog/albums.js";
 import * as localPlaylists from "./catalog/playlists.js";
 import { isKuwoTrackId } from "./catalog/kuwo.js";
 import { isQqTrackId } from "./catalog/qq.js";
@@ -28,6 +29,7 @@ export {
   trackPlaylists,
 } from "./catalog/playlists.js";
 export { stream } from "./stream.js";
+export { savedAlbums };
 
 // 网易云歌单（数字编号）与本地歌单（local-<n>）共用宿主这个入口。
 export async function playlist({ id } = {}) {
