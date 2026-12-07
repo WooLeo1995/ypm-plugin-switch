@@ -9,7 +9,7 @@
 | 上游项目 | 使用的部分 | 许可 |
 | --- | --- | --- |
 | [TIMER-err/qplayer-netease-plugin](https://github.com/TIMER-err/qplayer-netease-plugin) | `src/unblock.js` 中的 GDStudio、波点、酷我三条链路 | MIT，Copyright (c) 2026 TIMER-err |
-| [TIMER-err/qplayer-qqmusic-plugin](https://github.com/TIMER-err/qplayer-qqmusic-plugin) | `src/unblock.js` 中更严格的版本限定语匹配、波点 / 酷我 / GDStudio 搜索链路 | MIT，Copyright (c) 2026 TIMER-err |
+| [TIMER-err/qplayer-qqmusic-plugin](https://github.com/TIMER-err/qplayer-qqmusic-plugin) | `src/unblock.js` 中更严格的版本限定语匹配、波点 / 酷我 / GDStudio 搜索链路；`scripts/unblock.test.cjs` 中「春庭雪」换源污染回归样本 | MIT，Copyright (c) 2026 TIMER-err |
 
 ## 曲库与工程结构的参考
 

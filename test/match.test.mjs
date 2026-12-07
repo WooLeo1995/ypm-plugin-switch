@@ -192,3 +192,25 @@ test("搜索关键词由精确到宽松，最多两个变体", async () => {
   assert.equal(m.artistText({ artists: [{ name: "周杰伦" }, { name: "" }, { name: "费玉清" }] }), "周杰伦 费玉清");
   assert.equal(m.artistText({}), "");
 });
+
+test("酷我搜索污染回归：DJ / 降速 / 翻译版排在原版前时仍选原版", async () => {
+  const { plugin: m } = await matcher();
+  // 候选集取自 TIMER-err/qplayer-qqmusic-plugin 的回归用例（MIT），来源见 THIRD_PARTY_NOTICES.md。
+  const list = [
+    { id: "vietnamese", name: "Xuân Đình Tuyết / 春庭雪 (Hiên Kun Remix)", artist: "等什么君", duration: 240000 },
+    { id: "dj-far", name: "春庭雪 (0.9x版DJ Wave版)", artist: "等什么君", duration: 422000 },
+    { id: "dj-close", name: "春庭雪 (0.9x版DJ Wave版)", artist: "等什么君", duration: 241000 },
+    { id: "original", name: "春庭雪", artist: "等什么君", duration: 240000 },
+  ];
+  const want = "春庭雪";
+  const artist = "等什么君";
+  const pick = (rows) => m.pickMatch(rows, (row) => row.name, (row) => row.artist, (row) => row.duration, want, artist, 240000);
+
+  assert.equal(pick(list)?.id, "original");
+  assert.equal(m.versionKey("春庭雪 (0.9x版DJ Wave版)"), "09x版djwave版");
+  // 时长只差 1 秒的 DJ 版也必须被版本限定语挡掉——单靠时长容差识别不出这类污染。
+  assert.equal(pick([list[2], list[3]])?.id, "original");
+  // 只剩污染候选时返回 null，不能凑合。
+  assert.equal(pick([list[0], list[1]]), null);
+  assert.equal(pick([list[2]]), null);
+});

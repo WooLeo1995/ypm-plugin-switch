@@ -337,6 +337,25 @@ test("playlist：按 trackIds 顺序补全缺失曲目，详情失败与超大�
   assert.equal(r.requests.length, 0);
 });
 
+test("playlist：trackIds 的 at 映射成 added，且不改变曲目顺序", async () => {
+  const r = await catalog();
+  // at 故意不是降序：接口原顺序才是权威，不能按收藏时间重排。
+  eapi(r, "/v6/playlist/detail", {
+    code: 200,
+    playlist: rawPlaylist({
+      trackIds: [{ id: 3, at: 1767573351833 }, { id: 1 }, { id: 2, at: 1600000000000 }],
+      tracks: [rawSong({ id: 1 }), rawSong({ id: 2 }), rawSong({ id: 3 })],
+    }),
+  });
+
+  const detail = await r.plugin.playlist({ id: "999" });
+  assert.deepEqual(detail.tracks.map((item) => item.id), ["3", "1", "2"]);
+  assert.equal(detail.tracks[0].added, new Date(1767573351833).toISOString());
+  assert.equal(detail.tracks[2].added, new Date(1600000000000).toISOString());
+  // 没有 at 的曲目不带 added 字段，交给宿主显示为空。
+  assert.equal(Object.prototype.hasOwnProperty.call(detail.tracks[1], "added"), false);
+});
+
 test("album：专辑与曲目映射，曲目沿用同一个专辑对象", async () => {
   const r = await catalog();
   eapi(r, "/v1/album/18905", {
@@ -525,8 +544,10 @@ test("browse playlists 分页：分类、偏移、tabs 与下一页链接", asyn
   assert.equal(page.title, "热门歌单");
   assert.equal(page.sections[0].style, "grid");
   assert.equal(page.sections[0].playlists[0].id, "999");
-  assert.deepEqual(plain(page.sections[1].links), [
-    { title: "下一页", page: "playlists:华语:60" },
+  // 3.0.0 起宿主把 filters 画成标签行；不再同时给 section.links，避免同一个入口出现两次。
+  assert.equal(page.sections.length, 1);
+  assert.deepEqual(plain(page.filters), [
+    [{ title: "下一页", page: "playlists:华语:60" }],
   ]);
   const payload = eapiRequest(r, "/playlist/list").payload;
   assert.equal(payload.cat, "华语");

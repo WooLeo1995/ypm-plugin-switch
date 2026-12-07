@@ -3,6 +3,7 @@ import { api, fail, id } from "./client.js";
 import * as model from "./models.js";
 import { containsOriginalArtist, coverOnlyHint, forgetFallbackQuery, hasRelevantTrack, isFallbackQuery, isKuwoAlbumId, isKuwoTrackId, kuwoAlbumDetail, kuwoLyrics, rememberFallbackQuery, searchKuwoTracks } from "./kuwo.js";
 import { isQqAlbumId, isQqTrackId, qqAlbumDetail, qqAlbumsForArtist, qqArtist, qqLyrics } from "./qq.js";
+import { isPlaceholder, isUsable, kuwoFallback } from "./lyrics.js";
 import { artistNameOf, isArtistLink } from "./links.js";
 import { artistsOverlap, normalizeName } from "../gateway/match.js";
 import { t } from "../i18n.js";
@@ -144,12 +145,23 @@ async function playlistDetail(value) {
   const data = await api("/api/v6/playlist/detail", { id: id(value), n: 1000, s: 0 });
   if (!data.playlist) fail("unavailable", "歌单不存在，或没有访问权限");
   const raw = data.playlist;
-  const ids = (raw.trackIds || []).map((value) => String(value.id));
+  const entries = Array.isArray(raw.trackIds) ? raw.trackIds : [];
+  const ids = entries.map((value) => String(value.id));
   if (ids.length > 10000) fail("unsupported", "该歌单超过一万首，暂不支持一次载入，请拆分后再打开");
+  // trackIds 的 at 是收藏时间，按 id 记下来给宿主的「加入时间」列；
+  // 顺序仍然完全用接口给的 trackIds，不要按 at 重排（普通歌单的 at 不是降序）。
+  const addedById = new Map();
+  for (const entry of entries) {
+    const at = Number(entry?.at);
+    if (at > 0) addedById.set(String(entry.id), new Date(at).toISOString());
+  }
   const known = new Map((raw.tracks || []).map((value) => [String(value.id), model.track(value)]));
   const missing = ids.filter((value) => !known.has(value));
   for (const value of await details(missing)) known.set(value.id, value);
-  const tracks = ids.length ? ids.map((value) => known.get(value)).filter(Boolean) : [...known.values()];
+  const tracks = (ids.length
+    ? ids.map((value) => known.get(value)).filter(Boolean)
+    : [...known.values()])
+    .map((track) => (addedById.has(track.id) ? { ...track, added: addedById.get(track.id) } : track));
   return { ...model.playlist(raw), tracks, trackCount: raw.trackCount ?? tracks.length };
 }
 
@@ -282,10 +294,34 @@ export async function lyrics({ id: value }) {
   if (isQqTrackId(value)) return qqLyrics(value);
   // 酷我搜索兜底的曲目按 kw:<rid> 走酷我歌词接口。
   if (isKuwoTrackId(value)) return kuwoLyrics(value);
+  return neteaseLyrics(value);
+}
+
+async function neteaseLyrics(value) {
   const data = await api("/api/song/lyric", {
     id: id(value), tv: -1, lv: -1, rv: -1, kv: -1, _nmclfl: 1,
   });
-  return { lrc: data.lrc?.lyric || "", translation: data.tlyric?.lyric || "" };
+  const primary = { lrc: data.lrc?.lyric || "", translation: data.tlyric?.lyric || "" };
+  if (isUsable(primary.lrc)) return primary;
+  // 网易云这边是空的或只有占位语：拿同一首歌的元数据去酷我兜一层。
+  const fallback = await kuwoFallback(await metaForLyrics(value));
+  if (fallback && isUsable(fallback.lrc)) return fallback;
+  // 占位提示语对用户没有意义，宁可显示「暂无歌词」；其余内容原样保留，别比现在更差。
+  if (isPlaceholder(primary.lrc)) return { lrc: "", translation: primary.translation || "" };
+  return primary;
+}
+
+/** 歌词兜底需要歌名/歌手/时长；优先用播放时缓存下来的元数据，冷启动再查一次详情。 */
+async function metaForLyrics(value) {
+  const cached = model.cachedMeta(value);
+  if (cached?.name) return cached;
+  try {
+    const [track] = await details([String(value)]);
+    return track && !track.unavailable ? track : null;
+  } catch (_) {
+    // 详情失败不该让歌词接口跟着报错。
+    return null;
+  }
 }
 
 const CATEGORIES = ["全部", "华语", "欧美", "日语", "韩语", "轻音乐", "古典", "电子"];
@@ -330,12 +366,15 @@ export async function browse({ page = "" } = {}) {
     total: true,
   });
   const sections = [{ style: "grid", playlists: (data.playlists || []).map((item) => model.playlist(item)) }];
-  if (data.more) {
-    sections.push({ links: [{ title: t("下一页"), page: `playlists:${category}:${start + 30}` }] });
-  }
+  // 宿主 3.0.0 起会把 filters 渲染成标签行；这里不再同时塞 section.links，
+  // 否则同一个「下一页」入口会在页面上出现两次。
+  const filters = data.more
+    ? [[{ title: t("下一页"), page: `playlists:${category}:${start + 30}` }]]
+    : [];
   return {
     title: t("热门歌单"),
     sections,
+    ...(filters.length ? { filters } : {}),
     tabs: CATEGORIES.map((title) => ({ title: t(title), page: `playlists:${title}:0`, selected: title === category })),
   };
 }
