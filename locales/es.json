@@ -107,5 +107,7 @@
   "专辑暂不可用": "Álbum no disponible",
   "歌手暂不可用": "Artista no disponible",
   "专辑页只包含我的歌单": "La página de álbumes solo incluye mis listas",
-  "打开后，音乐库「专辑」只归类「我喜欢的音乐」和你自建的歌单；关闭时还包括收藏的网易云歌单（曲目需要现拉，专辑可能很多）。": "Si está activado, la pestaña Álbumes de la biblioteca solo agrupa «Me gusta» y las listas que creaste; si está desactivado, incluye también las listas guardadas de NetEase (sus canciones se descargan al usarlas y pueden añadir muchos álbumes)."
+  "打开后，音乐库「专辑」只归类「我喜欢的音乐」和你自建的歌单；关闭时还包括收藏的网易云歌单（曲目需要现拉，专辑可能很多）。": "Si está activado, la pestaña Álbumes de la biblioteca solo agrupa «Me gusta» y las listas que creaste; si está desactivado, incluye también las listas guardadas de NetEase (sus canciones se descargan al usarlas y pueden añadir muchos álbumes).",
+  "GitHub 项目地址（欢迎 Star 支持）": "Dirección del proyecto en GitHub (se agradecen las estrellas)",
+  "如果这个插件对你有用，欢迎到 GitHub 点个 Star ⭐ 支持作者": "Si este plugin te resulta útil, dale una estrella ⭐ al autor en GitHub"
 }

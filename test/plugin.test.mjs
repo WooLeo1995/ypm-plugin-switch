@@ -114,6 +114,7 @@ test("plugin.json：导航包含首页与喜欢页且不出现其它登录页，
     "disableGdstudio",
     "disableKuwo",
     "mineOnly",
+    "github",
   ]);
   const byKey = Object.fromEntries(manifest.settings.map((item) => [item.key, item]));
   assert.equal(byKey.quality.type, "select");
@@ -121,12 +122,24 @@ test("plugin.json：导航包含首页与喜欢页且不出现其它登录页，
   assert.deepEqual(byKey.quality.options.map((option) => option.value), ["", "standard", "high", "lossless"]);
   assert.deepEqual(byKey.prefer.options.map((option) => option.value), ["auto", "gdstudio", "kuwo"]);
   assert.equal(byKey.prefer.default, "auto");
-  for (const key of ["skipVerify", "disableGdstudio", "disableKuwo", "mineOnly"]) {
+  for (const key of ["skipVerify", "disableGdstudio", "disableKuwo"]) {
     assert.equal(byKey[key].type, "boolean");
     // 布尔项「未设置」与「关闭」都是空串，因此不写 default。
     assert.equal(byKey[key].default, undefined, `${key} 不应有 default`);
     assert.ok(byKey[key].help.length > 0, `${key} 应有说明`);
   }
+  // mineOnly 是布尔项里唯一的例外：默认打开。关闭后会去拉「收藏的网易云歌单」，
+  // 首次进专辑页既要现拉曲目、又可能一次铺出很多卡片，所以默认只归类自己的歌单。
+  assert.equal(byKey.mineOnly.type, "boolean");
+  assert.equal(byKey.mineOnly.default, true, "mineOnly 必须默认打开");
+  assert.ok(byKey.mineOnly.help.length > 0);
+  // GitHub 引导项：text + default（初始值）+ link（宿主在右侧渲染「获取」按钮）。
+  assert.equal(byKey.github.type, "text");
+  assert.match(byKey.github.default, /^https:\/\/github\.com\/[\w-]+\/[\w-]+$/);
+  assert.equal(byKey.github.link, byKey.github.default, "link 应与默认地址一致");
+  assert.ok(byKey.github.help.length > 0);
+  // 引导项只做展示，不能被插件当成可配置的行为开关读取。
+  assert.equal(byKey.github.key, "github");
 });
 
 test("plugin.json：网络权限覆盖全部曲库与音源域名，且不申请额外权限", () => {

@@ -107,5 +107,7 @@
   "专辑暂不可用": "Album nicht verfügbar",
   "歌手暂不可用": "Künstler nicht verfügbar",
   "专辑页只包含我的歌单": "Album-Seite nur mit meinen eigenen Listen",
-  "打开后，音乐库「专辑」只归类「我喜欢的音乐」和你自建的歌单；关闭时还包括收藏的网易云歌单（曲目需要现拉，专辑可能很多）。": "Wenn aktiv, gruppiert die Registerkarte „Alben“ der Bibliothek nur „Lieblingstitel“ und deine eigenen Playlists; wenn aus, auch gespeicherte NetEase-Playlists (deren Titel werden bei Bedarf geladen und können viele Alben hinzufügen)."
+  "打开后，音乐库「专辑」只归类「我喜欢的音乐」和你自建的歌单；关闭时还包括收藏的网易云歌单（曲目需要现拉，专辑可能很多）。": "Wenn aktiv, gruppiert die Registerkarte „Alben“ der Bibliothek nur „Lieblingstitel“ und deine eigenen Playlists; wenn aus, auch gespeicherte NetEase-Playlists (deren Titel werden bei Bedarf geladen und können viele Alben hinzufügen).",
+  "GitHub 项目地址（欢迎 Star 支持）": "GitHub-Projektadresse (Star willkommen)",
+  "如果这个插件对你有用，欢迎到 GitHub 点个 Star ⭐ 支持作者": "Wenn dir dieses Plugin hilft, gib dem Autor auf GitHub einen Star ⭐"
 }
