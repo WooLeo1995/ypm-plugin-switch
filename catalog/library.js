@@ -3,10 +3,10 @@ import { api, fail, id } from "./client.js";
 import * as model from "./models.js";
 import { containsOriginalArtist, coverOnlyHint, forgetFallbackQuery, hasRelevantTrack, isFallbackQuery, isKuwoAlbumId, isKuwoTrackId, kuwoAlbumDetail, kuwoLyrics, rememberFallbackQuery, searchKuwoTracks } from "./kuwo.js";
 import { isQqAlbumId, isQqTrackId, qqAlbumDetail, qqAlbumsForArtist, qqArtist, qqLyrics } from "./qq.js";
-import { isPlaceholder, isUsable, kuwoFallback } from "./lyrics.js";
+import { isPlaceholder, isUsable, kuwoFallback, parseYrc } from "./lyrics.js";
 import { artistNameOf, isArtistLink } from "./links.js";
 import { artistsOverlap, normalizeName } from "../gateway/match.js";
-import { t } from "../i18n.js";
+import { flag, t } from "../i18n.js";
 
 const PAGE = 50;
 const offsetOf = (value) => Math.max(0, Math.floor(Number(value) || 0));
@@ -290,6 +290,19 @@ export async function artist({ id: value }) {
 }
 
 export async function lyrics({ id: value }) {
+  const result = await lyricsFrom(value);
+  if (!flag("hideLyricTranslation")) return result;
+  const lines = Array.isArray(result?.lines)
+    ? result.lines.map((line) => {
+        const { translation: _translation, ...rest } = line;
+        return rest;
+      })
+    : undefined;
+  const { translation: _translation, lines: _lines, ...rest } = result || {};
+  return { ...rest, translation: "", ...(lines ? { lines } : {}) };
+}
+
+async function lyricsFrom(value) {
   // QQ 专辑里的曲目走 QQ 的匿名歌词接口。
   if (isQqTrackId(value)) return qqLyrics(value);
   // 酷我搜索兜底的曲目按 kw:<rid> 走酷我歌词接口。
@@ -298,11 +311,14 @@ export async function lyrics({ id: value }) {
 }
 
 async function neteaseLyrics(value) {
+  // yv/ytv/yrv 请求逐字歌词（yrc）与翻译歌词；不传时接口只返回行级 lrc。
   const data = await api("/api/song/lyric", {
-    id: id(value), tv: -1, lv: -1, rv: -1, kv: -1, _nmclfl: 1,
+    id: id(value), tv: -1, lv: -1, rv: -1, kv: -1, yv: -1, ytv: -1, yrv: -1, _nmclfl: 1,
   });
   const primary = { lrc: data.lrc?.lyric || "", translation: data.tlyric?.lyric || "" };
-  if (isUsable(primary.lrc)) return primary;
+  const yrc = typeof data.yrc === "string" ? data.yrc : data.yrc?.lyric || "";
+  const lines = parseYrc(yrc, primary.translation);
+  if (isUsable(primary.lrc)) return lines ? { ...primary, lines } : primary;
   // 网易云这边是空的或只有占位语：拿同一首歌的元数据去酷我兜一层。
   const fallback = await kuwoFallback(await metaForLyrics(value));
   if (fallback && isUsable(fallback.lrc)) return fallback;

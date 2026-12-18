@@ -56,6 +56,134 @@ async function lyricsModule() {
 
 const searched = (r) => r.requests.filter((request) => request.url.includes("search.kuwo.cn")).length;
 
+test("YRC 逐字歌词解析：字级时间、括号文本、译文对齐与降级", async () => {
+  const { plugin: m } = await lyricsModule();
+  assert.equal(m.parseYrc(""), undefined);
+  assert.deepEqual(plain(m.parseYrc([
+    "[0,1000](0,500,0)Hello (live) (500,500,0)world!",
+    "[1000,500][by:作者]纯行级",
+  ].join("\n"))), [
+    {
+      start: 0,
+      end: 1000,
+      text: "Hello (live) world!",
+      words: [
+        { start: 0, end: 500, text: "Hello (live) " },
+        { start: 500, end: 1000, text: "world!" },
+      ],
+    },
+    { start: 1000, end: 1500, text: "纯行级" },
+  ]);
+
+  // 只按合法时间标签切分：普通括号与不完整时间标签必须保留。
+  assert.deepEqual(plain(m.parseYrc(
+    "[1000,1000](1000,0,0)(1000,500,0)Hello (12,34) (1500,500,0)(1,2,x) (live (acoustic))!",
+  )), [{
+    start: 1000,
+    end: 2000,
+    text: "Hello (12,34) (1,2,x) (live (acoustic))!",
+    words: [
+      { start: 1000, end: 1500, text: "Hello (12,34) " },
+      { start: 1500, end: 2000, text: "(1,2,x) (live (acoustic))!" },
+    ],
+  }]);
+
+  // yrc 行序与翻译相反时仍按时间升序输出；译文按时间戳（800ms 容差）对齐。
+  const sorted = m.parseYrc([
+    "[5000,600](5000,300,0)第二(5300,300,0)行",
+    "[1000,500](1000,500,0)第一行",
+  ].join("\n"), "[00:01.00]Line one\n[00:05.60]偏移过的译文");
+  assert.deepEqual(plain(sorted.map((line) => line.start)), [1000, 5000]);
+  assert.equal(sorted[0].translation, "Line one");
+  assert.equal(sorted[1].translation, "偏移过的译文");
+
+  // 同一起点的多段合并成一行，避免宿主在同一时刻跳行。
+  const merged = m.parseYrc("[500,400](500,400,0)前(900,100,0)半\n[500,400](500,400,0)后");
+  assert.equal(merged.length, 1);
+  assert.equal(merged[0].text, "前半后");
+  assert.equal(merged[0].end, 900);
+});
+
+test("网易云逐字歌词：请求 yv/ytv/yrv 并返回 lines.words 与行级译文", async () => {
+  const r = await runtime();
+  eapi(r, "/song/lyric", {
+    code: 200,
+    lrc: { lyric: "[00:01.00]Hello world\n[00:02.00]第二行" },
+    tlyric: { lyric: "[00:01.00]你好世界\n[00:02.00]第二行翻译" },
+    yrc: { lyric: "[1000,1000](1000,500,0)Hel(1500,500,0)lo world\n[2000,1000](2000,500,0)第二(2500,500,0)行" },
+  });
+
+  const result = await r.plugin.lyrics({ id: 186016 });
+  assert.deepEqual(plain(result.lines), [
+    {
+      start: 1000,
+      end: 2000,
+      text: "Hello world",
+      translation: "你好世界",
+      words: [
+        { start: 1000, end: 1500, text: "Hel" },
+        { start: 1500, end: 2000, text: "lo world" },
+      ],
+    },
+    {
+      start: 2000,
+      end: 3000,
+      text: "第二行",
+      translation: "第二行翻译",
+      words: [
+        { start: 2000, end: 2500, text: "第二" },
+        { start: 2500, end: 3000, text: "行" },
+      ],
+    },
+  ]);
+  assert.equal(result.lrc, "[00:01.00]Hello world\n[00:02.00]第二行");
+  assert.equal(result.translation, "[00:01.00]你好世界\n[00:02.00]第二行翻译");
+  const request = r.requests.find((item) => item.url.includes("/eapi/song/lyric"));
+  assert.equal(request.payload.yv, -1);
+  assert.equal(request.payload.ytv, -1);
+  assert.equal(request.payload.yrv, -1);
+});
+
+test("隐藏歌词翻译：在线 lines 与各来源歌词都清空译文，关闭后恢复", async () => {
+  const r = await runtime();
+  eapi(r, "/song/lyric", {
+    code: 200,
+    lrc: { lyric: "[00:01.00]原文一\n[00:02.00]原文二" },
+    tlyric: { lyric: "[00:01.00]翻译一\n[00:02.00]翻译二" },
+    yrc: { lyric: "[1000,1000](1000,500,0)原(1500,500,0)文一\n[2000,1000](2000,500,0)原(2500,500,0)文二" },
+  });
+  r.state.settings.hideLyricTranslation = "true";
+  const hidden = await r.plugin.lyrics({ id: 186016 });
+  assert.equal(hidden.translation, "");
+  assert.equal(hidden.lines[0].translation, undefined);
+  assert.equal(hidden.lines[0].text, "原文一");
+  assert.equal(hidden.lines[0].words.length, 2);
+  assert.equal(hidden.lines[1].translation, undefined);
+
+  r.state.settings.hideLyricTranslation = "";
+  const shown = await r.plugin.lyrics({ id: 186016 });
+  assert.equal(shown.translation, "[00:01.00]翻译一\n[00:02.00]翻译二");
+  assert.equal(shown.lines[0].translation, "翻译一");
+  assert.equal(shown.lines[1].translation, "翻译二");
+
+  const qq = await runtime();
+  qq.route("c.y.qq.com/lyric/fcgi-bin/fcg_query_lyric_new.fcg", () => json({
+    retcode: 0,
+    lyric: "[00:00.00]Original",
+    trans: "[00:00.00]Translation",
+  }));
+  qq.state.settings.hideLyricTranslation = "true";
+  assert.deepEqual(plain(await qq.plugin.lyrics({ id: "qq:001tIvDL3161CU" })), {
+    lrc: "[00:00.00]Original",
+    translation: "",
+  });
+  qq.state.settings.hideLyricTranslation = "";
+  assert.deepEqual(plain(await qq.plugin.lyrics({ id: "qq:001tIvDL3161CU" })), {
+    lrc: "[00:00.00]Original",
+    translation: "[00:00.00]Translation",
+  });
+});
+
 test("占位语与无效歌词的判定", async () => {
   const { plugin: m } = await lyricsModule();
 

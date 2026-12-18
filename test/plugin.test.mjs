@@ -113,6 +113,7 @@ test("plugin.json：导航包含首页与喜欢页且不出现其它登录页，
     "skipVerify",
     "disableGdstudio",
     "disableKuwo",
+    "hideLyricTranslation",
     "mineOnly",
     "github",
   ]);
@@ -122,7 +123,7 @@ test("plugin.json：导航包含首页与喜欢页且不出现其它登录页，
   assert.deepEqual(byKey.quality.options.map((option) => option.value), ["", "standard", "high", "lossless"]);
   assert.deepEqual(byKey.prefer.options.map((option) => option.value), ["auto", "gdstudio", "kuwo"]);
   assert.equal(byKey.prefer.default, "auto");
-  for (const key of ["skipVerify", "disableGdstudio", "disableKuwo"]) {
+  for (const key of ["skipVerify", "disableGdstudio", "disableKuwo", "hideLyricTranslation"]) {
     assert.equal(byKey[key].type, "boolean");
     // 布尔项「未设置」与「关闭」都是空串，因此不写 default。
     assert.equal(byKey[key].default, undefined, `${key} 不应有 default`);

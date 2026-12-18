@@ -19,6 +19,85 @@ const FALLBACK_TTL_MS = 10 * 60 * 1000;
 const FALLBACK_LIMIT = 128;
 const fallbackCache = new Map();
 
+// 逐字歌词（yrc）解析：行头是 [行起点ms,行时长ms]，字级标签是 (字起点,字时长,未知)。
+// 产出宿主 Lyrics.lines 结构；同一起点的多段合并，没有字级标签的行退化为行级时间。
+const YRC_LINE = /^\[(\d+),(\d+)\](.*)$/;
+const YRC_WORD = /\((\d+),(\d+),\d+\)/g;
+const YRC_LEADING_TAGS = /^(?:\[[^\]]*\]|\(\d+,\d+,\d+\))+/;
+const LRC_LINE = /^\[(\d+):(\d+)(?:[.:](\d+))?\](.*)$/;
+const TRANSLATION_TOLERANCE_MS = 800;
+
+function parseLrcCues(text) {
+  const cues = new Map();
+  for (const raw of String(text || "").split("\n")) {
+    const match = LRC_LINE.exec(raw.trim());
+    if (!match) continue;
+    const [, minutes, seconds, fraction = "0", body] = match;
+    if (!body.trim()) continue;
+    const at = Number(minutes) * 60000 + Number(seconds) * 1000
+      + Number(fraction.padEnd(3, "0").slice(0, 3));
+    if (!cues.has(at)) cues.set(at, { at, text: body });
+  }
+  return [...cues.values()].sort((left, right) => left.at - right.at);
+}
+
+function cueTranslation(cues, start, end) {
+  let best = null;
+  let distance = TRANSLATION_TOLERANCE_MS;
+  for (const cue of cues) {
+    const gap = Math.abs(cue.at - start);
+    if (gap <= distance) {
+      distance = gap;
+      best = cue;
+    }
+  }
+  if (best) return best.text;
+  const inside = cues.find((cue) => cue.at > start && cue.at < end);
+  return inside ? inside.text : "";
+}
+
+export function parseYrc(yrc, translationLrc = "") {
+  const cues = parseLrcCues(translationLrc);
+  const lines = [];
+  const byStart = new Map();
+  for (const raw of String(yrc || "").split("\n")) {
+    const match = YRC_LINE.exec(raw.trim());
+    if (!match) continue;
+    const start = Number(match[1]);
+    const end = start + Number(match[2]);
+    const content = match[3];
+    const words = [];
+    const tags = [...content.matchAll(YRC_WORD)];
+    for (let index = 0; index < tags.length; index += 1) {
+      const tag = tags[index];
+      const body = content.slice(tag.index + tag[0].length, tags[index + 1]?.index ?? content.length);
+      if (!body) continue;
+      const wordStart = Number(tag[1]);
+      words.push({ start: wordStart, end: wordStart + Number(tag[2]), text: body });
+    }
+    // 有合法字级标签时正文由 words 拼回；没有时清理行内残留标签，保留真实括号文本。
+    const body = words.length
+      ? words.map((word) => word.text).join("")
+      : content.replace(YRC_LEADING_TAGS, "");
+    if (!body.trim()) continue;
+    const line = { start, end, text: body };
+    const translation = cueTranslation(cues, start, end);
+    if (translation) line.translation = translation;
+    if (words.length) line.words = words;
+    const existing = byStart.get(start);
+    if (existing) {
+      existing.text += body;
+      if (words.length) existing.words = [...(existing.words || []), ...words];
+      existing.end = Math.max(existing.end, end);
+      continue;
+    }
+    byStart.set(start, line);
+    lines.push(line);
+  }
+  lines.sort((left, right) => left.start - right.start);
+  return lines.length ? lines : undefined;
+}
+
 /** 去掉时间轴后的正文行，空行不计。 */
 export function lyricBody(lrc) {
   return String(lrc ?? "")

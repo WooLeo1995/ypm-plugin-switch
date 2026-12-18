@@ -109,5 +109,7 @@
   "专辑页只包含我的歌单": "Page Albums : uniquement mes propres listes",
   "打开后，音乐库「专辑」只归类「我喜欢的音乐」和你自建的歌单；关闭时还包括收藏的网易云歌单（曲目需要现拉，专辑可能很多）。": "Activé, l'onglet Albums de la bibliothèque ne regroupe que les titres « J'aime » et les playlists que vous avez créées ; désactivé, il inclut aussi les playlists NetEase enregistrées (leurs titres sont récupérés à la demande et peuvent ajouter de nombreux albums).",
   "GitHub 项目地址（欢迎 Star 支持）": "Adresse du projet GitHub (étoiles bienvenues)",
-  "如果这个插件对你有用，欢迎到 GitHub 点个 Star ⭐ 支持作者": "Si ce plugin t'est utile, mets une étoile ⭐ à l'auteur sur GitHub"
+  "如果这个插件对你有用，欢迎到 GitHub 点个 Star ⭐ 支持作者": "Si ce plugin t'est utile, mets une étoile ⭐ à l'auteur sur GitHub",
+  "隐藏歌词翻译": "Masquer la traduction des paroles",
+  "只显示原文歌词；当前歌曲需切换到其他歌曲再切回生效": "Afficher uniquement les paroles originales. Pour appliquer au titre en cours, passez à un autre titre puis revenez"
 }
