@@ -49,6 +49,22 @@ test("酷我歌名后的「-《剧名》…」说明不影响匹配", async () =
   );
 });
 
+test("影片说明后缀不参与歌名与版本匹配", async () => {
+  const { plugin: m } = await matcher();
+  const want = 'What Was I Made For? [From The Motion Picture "Barbie"]';
+  const got = 'What Was I Made For?-From The Motion Picture "Barbie"';
+
+  assert.equal(m.normalizeName(want), "what was i made for?");
+  assert.equal(m.normalizeName(got), "what was i made for?");
+  assert.equal(m.versionKey(want), "");
+  assert.equal(m.versionKey(got), "");
+  assert.equal(m.isMatch(got, "Billie Eilish", want, "Billie Eilish", 222369, 222000), true);
+  assert.equal(m.isMatch("What Was I Made For? (From \"Barbie\")", "Billie Eilish", "What Was I Made For?", "Billie Eilish", 0, 0), true);
+
+  // 影片说明可以忽略，但真正的版本差异（如 Epilogue）仍要拒绝。
+  assert.equal(m.isMatch("What Was I Made For [Epilogue]", "Billie Eilish", want, "Billie Eilish", 0, 0), false);
+});
+
 test("封面、DJ、伴奏、纯音乐、翻唱等衍生版本一律拒绝", async () => {
   const { plugin: m } = await matcher();
   const want = ["起风了", "买辣椒也用券", 325000];

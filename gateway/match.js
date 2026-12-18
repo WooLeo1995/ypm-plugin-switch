@@ -5,11 +5,20 @@ export function text(value) {
   return String(value == null ? "" : value);
 }
 
+// 影片 / 剧集 / 原声说明不是版本限定语：例如「[From The Motion Picture "Barbie"]」。
+// 网易云把说明放在括号里，酷我常把它紧贴在歌名后用「-From ...」拼出，两边要归一成同一个歌名。
+const DESCRIPTIVE_SUFFIX = /^(?:from\b|theme from\b|music from\b|original motion picture\b|motion picture\b|soundtrack\b|ost\b|电影|电视剧|动画|游戏|综艺|广播剧|有声剧|《)|[《》]|(?:主题曲|片头曲|片尾曲|插曲|原声带|原声|推广曲|宣传曲)$/i;
+
+function isDescriptiveSuffix(value) {
+  return DESCRIPTIVE_SUFFIX.test(text(value).trim());
+}
+
 export function normalizeName(name) {
   return text(name).toLowerCase()
     .replace(/[（(【\[][^）)】\]]*[）)】\]]/g, "")
     // 酷我常在歌名后拼「-《剧名》主题曲」这类说明，不参与歌名匹配。
     .replace(/[-—]\s*《[^》]*》[\s\S]*$/, "")
+    .replace(/[-—]\s*(?=(?:(?:from|theme from|music from|original motion picture|motion picture|soundtrack|ost)\b|电影|电视剧|动画|游戏|综艺|广播剧|有声剧))[\s\S]*$/i, "")
     .replace(/\s+-\s+[\s\S]*$/, "")
     .replace(/\s+/g, " ")
     .trim();
@@ -21,6 +30,7 @@ export function versionKey(name) {
   function add(inner) {
     let value = text(inner).toLowerCase().trim();
     if (/^(feat\.?|ft\.?|featuring|with)\s/.test(value)) return;
+    if (isDescriptiveSuffix(value)) return;
     value = value.replace(/[\s._-]+/g, "");
     if (!value || /^(remastered?|explicit|clean|hq|高音质|高音質|完整版本)$/.test(value)) return;
     extras.push(/^live版$/.test(value) ? "live" : value);
