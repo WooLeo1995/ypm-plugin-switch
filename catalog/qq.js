@@ -91,9 +91,16 @@ function mapTrack(song, album) {
   const mid = text(song?.mid || song?.songmid);
   if (!mid) return null;
   const singers = Array.isArray(song?.singer) ? song.singer : [];
+  const baseName = decode(song?.name || song?.title) || t("未知歌曲");
+  const name = displayName(song, album);
+  const fullTitle = decode(song?.title || song?.name);
+  // QQ 的 name / songname 是短显示名，title 才带完整录音后缀（如「别错过 (Live)」）；
+  // 显示名不变，完整录音标题留给换源匹配。专辑上下文补过 (Live) 时以显示名为准。
+  const recordingTitle = fullTitle && fullTitle !== name && name === baseName ? fullTitle : "";
   const mapped = {
     id: qqTrackId(mid),
-    name: displayName(song, album),
+    name,
+    ...(recordingTitle ? { recordingTitle } : {}),
     artists: (singers.length ? singers : [{ name: t("未知歌手") }])
       .map((singer) => ({ id: artistLink(decode(singer?.name)), name: decode(singer?.name) || t("未知歌手") })),
     album: album
@@ -324,9 +331,11 @@ let loaded = false;
 
 function snapshot(track) {
   const cover = track.album?.imageUrl ? String(track.album.imageUrl) : "";
+  const recordingTitle = text(track.recordingTitle);
   return {
     id: String(track.id),
     name: String(track.name || ""),
+    ...(recordingTitle ? { recordingTitle } : {}),
     artists: (track.artists || []).map((artist) => ({ id: String(artist?.id || ""), name: String(artist?.name || "") })),
     album: {
       id: String(track.album?.id || ""),
@@ -343,9 +352,11 @@ function normalizeStored(item) {
   const id = String(item.id || "");
   if (!isQqTrackId(id)) return null;
   const cover = item.album?.imageUrl ? String(item.album.imageUrl) : "";
+  const recordingTitle = text(item.recordingTitle);
   return {
     id,
     name: String(item.name || t("未知歌曲")),
+    ...(recordingTitle ? { recordingTitle } : {}),
     artists: Array.isArray(item.artists) && item.artists.length
       ? item.artists.map((artist) => ({ id: String(artist?.id || artistLink(artist?.name)), name: String(artist?.name || t("未知歌手")) }))
       : [{ id: "", name: t("未知歌手") }],

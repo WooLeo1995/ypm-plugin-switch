@@ -23,7 +23,7 @@ export function versionKey(name) {
     if (/^(feat\.?|ft\.?|featuring|with)\s/.test(value)) return;
     value = value.replace(/[\s._-]+/g, "");
     if (!value || /^(remastered?|explicit|clean|hq|高音质|高音質|完整版本)$/.test(value)) return;
-    extras.push(value);
+    extras.push(/^live版$/.test(value) ? "live" : value);
   }
   text(name).replace(/[（(【\[]([^）)】\]]*)[）)】\]]/g, (_, inner) => {
     add(inner);
@@ -104,6 +104,11 @@ export function pickMatch(list, nameOf, artistOf, durationOf, wantName, wantArti
 
 export function artistText(track) {
   return (track?.artists || []).map((value) => value?.name || "").filter(Boolean).join(" ");
+}
+
+// 匹配用曲名：QQ 详情 / 专辑曲目会给出短显示名和带版本后缀的完整录音标题。
+export function recordingTitleOf(track) {
+  return text(track?.recordingTitle).trim() || text(track?.name).trim();
 }
 
 // 搜索关键词由宽到窄：先精确到歌手，再退到歌名。

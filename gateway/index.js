@@ -134,9 +134,11 @@ async function resolveOnce({ track, quality, hostQuality } = {}) {
 
 // 给菜单与自检复用：把宿主传入的曲目对象规整成网关需要的形状。
 export function trackForGateway(track) {
+  const recordingTitle = String(track?.recordingTitle || "").trim();
   return {
     id: String(track?.id || ""),
     name: String(track?.name || ""),
+    ...(recordingTitle ? { recordingTitle } : {}),
     artists: Array.isArray(track?.artists) ? track.artists.map((value) => ({ id: String(value?.id || ""), name: String(value?.name || "") })) : [],
     duration: Number(track?.duration) || 0,
     album: track?.album && typeof track.album === "object" ? track.album : {},

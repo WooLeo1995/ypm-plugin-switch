@@ -3,7 +3,7 @@
 import { budget, getJson } from "./http.js";
 import { normalizeUrl } from "../url.js";
 import { gdstudioBr, typeFromUrl } from "../quality.js";
-import { artistText, keywordVariants, pickMatch } from "../match.js";
+import { artistText, keywordVariants, pickMatch, recordingTitleOf } from "../match.js";
 
 const API = "https://music-api.gdstudio.xyz/api.php";
 
@@ -19,6 +19,7 @@ export default {
     const track = ctx?.track;
     if (!track?.name) return null;
     const wantArtist = artistText(track);
+    const wantName = recordingTitleOf(track);
     for (const keyword of keywordVariants(track)) {
       const list = await getJson(
         `${API}?types=search&source=netease&name=${encodeURIComponent(keyword)}&count=20&pages=1`,
@@ -30,7 +31,7 @@ export default {
         (row) => row?.name,
         artistOf,
         (row) => row?.duration || row?.interval || 0,
-        track.name,
+        wantName,
         wantArtist,
         track.duration,
       );

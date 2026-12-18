@@ -1,7 +1,7 @@
 // 酷我搜索：波点与移动两条取址链路共用。版权收紧后搜索结果里翻唱/伴奏很多，
 // 必须靠 match.js 的严格规则筛选，匹配不到就返回 null。
 import { budget, getJson } from "./http.js";
-import { artistText, keywordVariants, pickMatch } from "../match.js";
+import { artistText, keywordVariants, pickMatch, recordingTitleOf } from "../match.js";
 
 const SEARCH = "https://search.kuwo.cn/r.s";
 const KT_PARAMS = "uid=794762570&ver=kwplayer_ar_9.2.2.1&vipver=1&show_copyright_off=1"
@@ -31,12 +31,13 @@ export async function searchKuwoKt(keyword, ctx, { pn = 0, rn = 50 } = {}) {
 export async function findKuwoTrack(track, ctx) {
   if (!track?.name) return null;
   const wantArtist = artistText(track);
+  const wantName = recordingTitleOf(track);
   const pick = (list) => pickMatch(
     list,
     (row) => row?.SONGNAME,
     (row) => row?.ARTIST,
     (row) => row?.DURATION,
-    track.name,
+    wantName,
     wantArtist,
     track.duration,
   );

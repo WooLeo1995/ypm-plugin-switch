@@ -12,9 +12,9 @@ test("版本限定语必须逐字比较，未知限定语不能被忽略", async
   const { plugin: m } = await matcher();
 
   assert.equal(m.versionKey("七里香"), "");
-  assert.equal(m.versionKey("七里香（Live版）"), "live版");
-  assert.equal(m.versionKey("七里香 (live 版)"), "live版");
-  assert.equal(m.versionKey("七里香 [LIVE版]"), "live版");
+  assert.equal(m.versionKey("七里香（Live版）"), "live");
+  assert.equal(m.versionKey("七里香 (live 版)"), "live");
+  assert.equal(m.versionKey("七里香 [LIVE版]"), "live");
 
   // 录音室版与 Live 版互斥，反向也不能通过。
   assert.equal(m.isMatch("七里香（Live版）", "周杰伦", "七里香", "周杰伦", 0, 0), false);
@@ -191,6 +191,21 @@ test("搜索关键词由精确到宽松，最多两个变体", async () => {
 
   assert.equal(m.artistText({ artists: [{ name: "周杰伦" }, { name: "" }, { name: "费玉清" }] }), "周杰伦 费玉清");
   assert.equal(m.artistText({}), "");
+
+  assert.equal(m.recordingTitleOf({ name: "别错过", recordingTitle: "别错过 (Live)" }), "别错过 (Live)");
+  assert.equal(m.recordingTitleOf({ name: "晴天" }), "晴天");
+});
+
+test("QQ Live 录音：Live版 与 Live 互相匹配，伴奏 / DJ 版仍拒绝", async () => {
+  const { plugin: m } = await matcher();
+  // 候选样本取自 TIMER-err/qplayer-qqmusic-plugin 的回归用例（MIT），来源见 THIRD_PARTY_NOTICES.md。
+  const artist = "杨宗纬 姚晓棠";
+  const match = (name) => m.isMatch(name, artist, "别错过 (Live)", artist, 178000, 178000);
+  assert.equal(match("别错过 (Live版)"), true);
+  assert.equal(match("别错过（live 版）"), true);
+  assert.equal(match("别错过 (Live|伴奏)"), false);
+  assert.equal(match("别错过 (Live DJ版)"), false);
+  assert.equal(m.isMatch("别错过 (Live)", artist, "别错过", artist, 178000, 178000), false);
 });
 
 test("酷我搜索污染回归：DJ / 降速 / 翻译版排在原版前时仍选原版", async () => {

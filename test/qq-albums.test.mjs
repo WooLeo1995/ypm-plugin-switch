@@ -261,6 +261,56 @@ test("album：QQ 演唱会专辑补 (Live)，并能在酷我匹配到同一场�
   assert.equal(new URL(audio.url).searchParams.get("musicId"), "442523384");
 });
 
+test("stream：QQ 歌曲详情的完整录音标题用于换源匹配，命中 Live 而非伴奏", async () => {
+  const r = await runtime();
+  const trackInfo = {
+    mid: "000vFMte49TRy4",
+    name: "别错过",
+    title: "别错过 (Live)",
+    interval: 178,
+    singer: [{ name: "杨宗纬" }, { name: "姚晓棠" }],
+    album: { mid: "0041Hhx80wRmCK", name: "天赐的声音第七季 第6期" },
+  };
+  r.route("u.y.qq.com/cgi-bin/musicu.fcg", (request) => {
+    const body = JSON.parse(String(request.body || "{}"));
+    if (body.d?.module === "music.pf_song_detail_svr") {
+      return json({ d: { code: 0, data: { track_info: trackInfo } } });
+    }
+    throw new Error(`unexpected musicu request: ${String(request.body).slice(0, 120)}`);
+  });
+  r.route("music-api.gdstudio.xyz", (request) => {
+    const params = new URL(request.url).searchParams;
+    return params.get("types") === "search" ? json([]) : json({ url: "" });
+  });
+  r.route("search.kuwo.cn", (request) => {
+    const params = new URL(request.url).searchParams;
+    if (params.get("client") === "kt") {
+      return json({
+        PN: "0", RN: "50", SHOW: "1", TOTAL: "2",
+        abslist: [
+          { SONGNAME: "别错过 (Live|伴奏)", ARTIST: "杨宗纬&姚晓棠", DURATION: "178", MUSICRID: "MUSIC_624663013" },
+          { SONGNAME: "别错过 (Live)", ARTIST: "杨宗纬&姚晓棠", DURATION: "178", MUSICRID: "MUSIC_624662992" },
+        ],
+      });
+    }
+    return json({ content: [{}, { musicpage: { abslist: [] } }] });
+  });
+  r.route("bd-api.kuwo.cn/api/service/advert/watch", () => json({ code: 200 }));
+  r.route("bd-api.kuwo.cn/api/play/music/v2/audioUrl", () => json({
+    code: 200,
+    data: { audioUrl: BODIAN_URL, audioHttpsUrl: BODIAN_URL, bitrate: 320, size: "10MB" },
+  }));
+
+  const stream = await r.plugin.stream({ id: "qq:000vFMte49TRy4", quality: "high" });
+  assert.equal(stream.url, BODIAN_URL);
+  const audio = r.requests.find((request) => request.url.includes("/api/play/music/v2/audioUrl"));
+  assert.equal(new URL(audio.url).searchParams.get("musicId"), "624662992");
+  // 宿主看到的显示名仍是短标题，完整录音标题只用于匹配并随快照保留。
+  const stored = plain(r.store.get("qqTracks"));
+  assert.equal(stored.items[0].name, "别错过");
+  assert.equal(stored.items[0].recordingTitle, "别错过 (Live)");
+});
+
 test("album：QQ 专辑不可用时返回明确错误", async () => {
   const r = await runtime();
   r.route("u.y.qq.com/cgi-bin/musicu.fcg", () => json({}));
