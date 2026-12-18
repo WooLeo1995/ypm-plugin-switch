@@ -51,6 +51,10 @@ test("片段判定：11 秒广告和 120 秒试听算片段，跨平台长度差
   assert.equal(r.plugin.looksLikePreview(Math.round(7.63 * 1024 ** 2), 320, 253000), false);
   // 30 秒的短曲目，大小与时长对得上，不判片段
   assert.equal(r.plugin.looksLikePreview(480000, 128, 30000), false);
+  // 无损 FLAC 标称 2000kbps 但实际平均码率低得多：有接口 duration 时按真实时长判，
+  // 不能按标称码率把完整 FLAC 误杀成 120 秒试听。
+  assert.equal(r.plugin.looksLikePreview(33389527, 2000, 322000, 322), false);
+  assert.equal(r.plugin.looksLikePreview(22585832, 2000, 292000, 120), true);
 });
 
 test("网关：波点只给试听、mobi 只给广告时整条链判失败", async () => {

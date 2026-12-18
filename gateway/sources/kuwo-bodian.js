@@ -3,7 +3,7 @@
 import { budget, getJson } from "./http.js";
 import { findKuwoTrack, ridOf } from "./kuwo-search.js";
 import { looksLikePreview, secondsOf } from "./preview.js";
-import { kuwoBr } from "../quality.js";
+import { kuwoBr, typeFromUrl } from "../quality.js";
 
 const AD_URL = "https://bd-api.kuwo.cn/api/service/advert/watch"
   + "?uid=-1&token=&timestamp=1724306124436&sign=15a676d66285117ad714e8c8371691da";
@@ -46,6 +46,30 @@ async function watchAd(ctx) {
   }
 }
 
+async function fetchBodian(rid, br, ctx) {
+  const data = await getJson(signUrl(`${PLAY_URL}?&br=${br}&musicId=${rid}`), {
+    headers: HEADERS,
+    timeout: budget(ctx),
+    retries: 0,
+    deadline: ctx.deadline,
+  });
+  if (Number(data?.code) !== 200) return null;
+  const audio = data.data || {};
+  const url = String(audio.audioHttpsUrl || audio.audioUrl || "").replace(/^http:\/\//i, "https://");
+  if (!/^https:\/\//i.test(url)) return null;
+  const type = typeFromUrl(url, String(audio.format || "mp3").toLowerCase());
+  const bitRate = Number(audio.bitrate) || 0;
+  const size = sizeOf(audio.size);
+  const seconds = Number(audio.duration) || 0;
+  // FLAC 标称 2000kbps，实际平均码率低得多；优先用接口的 duration 判试听，
+  // 否则按标称码率估时长会把完整 FLAC 误判成 120 秒试听。
+  if (looksLikePreview(size, bitRate, ctx?.track?.duration, seconds)) {
+    console.warn(`[switch] kuwo-bodian ${rid}: preview only (${Math.round(seconds || secondsOf(size, bitRate))}s)`);
+    return null;
+  }
+  return { url, type, bitRate, size };
+}
+
 export default {
   id: "kuwo-bodian",
   family: "kuwo",
@@ -68,28 +92,19 @@ export default {
     const rid = hint || (hit ? ridOf(hit) : "");
     if (!/^\d+$/.test(rid)) return null;
     await watchAd(ctx);
-    const data = await getJson(signUrl(`${PLAY_URL}?&br=${kuwoBr(ctx.quality)}&musicId=${rid}`), {
-      headers: HEADERS,
-      timeout: budget(ctx),
-      retries: 0,
-      deadline: ctx.deadline,
-    });
-    if (Number(data?.code) !== 200) return null;
-    const audio = data.data || {};
-    const url = String(audio.audioHttpsUrl || audio.audioUrl || "").replace(/^http:\/\//i, "https://");
-    if (!/^https:\/\//i.test(url)) return null;
-    const bitRate = Number(audio.bitrate) || 0;
-    const size = sizeOf(audio.size);
-    // 没有版权时波点会给 120 秒试听，而不是报错；按大小估时长，明显短于曲目就当失败。
-    if (looksLikePreview(size, bitRate, ctx?.track?.duration)) {
-      console.warn(`[switch] kuwo-bodian ${rid}: preview only (${Math.round(secondsOf(size, bitRate))}s)`);
-      return null;
+    const levels = ctx.quality === "lossless" ? ["2000kflac", "320kmp3"] : [kuwoBr(ctx.quality)];
+    let fallback = null;
+    for (const br of levels) {
+      const found = await fetchBodian(rid, br, ctx);
+      if (!found) continue;
+      // 实测请求无损时部分歌直接回 MP3（甚至只有 128k）；先记下再试 320k，别把降级当无损。
+      if (ctx.quality === "lossless" && br === "2000kflac" && found.type !== "flac") {
+        if (found.bitRate >= 320) return found;
+        fallback = fallback || found;
+        continue;
+      }
+      return found;
     }
-    return {
-      url,
-      type: "mp3",
-      bitRate,
-      size,
-    };
+    return fallback;
   },
 };

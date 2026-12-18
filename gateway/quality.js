@@ -15,6 +15,7 @@ export function gdstudioBr(quality) {
 }
 
 export function kuwoBr(quality) {
+  if (quality === "lossless") return "2000kflac";
   return quality === "standard" ? "128kmp3" : "320kmp3";
 }
 

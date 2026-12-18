@@ -463,7 +463,7 @@ test("音质映射：设置优先于宿主，128/320/FLAC 各自取正确档位"
   assert.equal(requestBr(), "320");
   assert.equal(stream.quality, "high");
 
-  // 酷我档位：standard → 128kmp3，lossless 只能要 320kmp3，再按实际码率归回 high。
+  // 酷我档位：standard → 128kmp3；lossless 优先要 2000kflac，没有 FLAC 时按实际码率归回 high。
   const kuwo = await gateway({ settings: { quality: "standard", prefer: "kuwo" } });
   stubGdstudio(kuwo);
   stubKuwoSuccess(kuwo);
@@ -474,9 +474,91 @@ test("音质映射：设置优先于宿主，128/320/FLAC 各自取正确档位"
   assert.deepEqual(playUrls(), ["128kmp3"]);
   kuwo.state.settings.quality = "lossless";
   stream = await kuwo.plugin.resolveStream({ track: track("506"), quality: "standard" });
-  assert.deepEqual(playUrls(), ["128kmp3", "320kmp3"]);
+  assert.deepEqual(playUrls(), ["128kmp3", "2000kflac"]);
   assert.equal(stream.quality, "high");
   assert.equal(stream.bitRate, 320);
+});
+
+test("波点无损：2000kflac 返回 FLAC 时标为无损，128k MP3 时改要 320k", async () => {
+  const flac = await gateway({ settings: { quality: "lossless", prefer: "kuwo" } });
+  stubKuwoSearch(flac, [KUWO_ROW]);
+  flac.state.probe.head = status(200, {
+    headers: { "content-type": "audio/x-flac", "content-length": "33390455" },
+  });
+  flac.route("bd-api.kuwo.cn/api/service/advert/watch", () => json({ code: 200 }));
+  flac.route("bd-api.kuwo.cn/api/play/music/v2/audioUrl", (request) => {
+    assert.equal(new URL(request.url).searchParams.get("br"), "2000kflac");
+    return json({
+      code: 200,
+      data: {
+        audioUrl: "https://bd-lv.kuwo.cn/song.flac",
+        audioHttpsUrl: "https://bd-lv.kuwo.cn/song.flac",
+        format: "flac",
+        bitrate: 2000,
+        size: "31.84Mb",
+        duration: 322,
+      },
+    });
+  });
+  const lossless = await flac.plugin.resolveStream({ track: track("600"), quality: "lossless" });
+  assert.equal(lossless.type, "flac");
+  assert.equal(lossless.quality, "lossless");
+  assert.equal(lossless.bitRate, 2000);
+  assert.equal(lossless.url, "https://bd-lv.kuwo.cn/song.flac");
+
+  const mp3 = await gateway({ settings: { quality: "lossless", prefer: "kuwo" } });
+  stubKuwoSearch(mp3, [KUWO_ROW]);
+  const brs = [];
+  mp3.route("bd-api.kuwo.cn/api/service/advert/watch", () => json({ code: 200 }));
+  mp3.route("bd-api.kuwo.cn/api/play/music/v2/audioUrl", (request) => {
+    const br = new URL(request.url).searchParams.get("br");
+    brs.push(br);
+    const bitrate = br === "2000kflac" ? 128 : 320;
+    return json({
+      code: 200,
+      data: {
+        audioUrl: `https://bd-er.kuwo.cn/song-${bitrate}.mp3`,
+        audioHttpsUrl: `https://bd-er.kuwo.cn/song-${bitrate}.mp3`,
+        format: "mp3",
+        bitrate,
+        size: br === "2000kflac" ? "3.87Mb" : "9.68Mb",
+        duration: 269,
+      },
+    });
+  });
+  const downgraded = await mp3.plugin.resolveStream({ track: track("601"), quality: "lossless" });
+  assert.deepEqual(brs, ["2000kflac", "320kmp3"]);
+  assert.equal(downgraded.type, "mp3");
+  assert.equal(downgraded.quality, "high");
+  assert.equal(downgraded.bitRate, 320);
+});
+
+test("波点无损：接口 duration 报 120 秒的 FLAC 试听被拒绝", async () => {
+  const r = await gateway({ settings: { quality: "lossless", prefer: "kuwo" } });
+  r.route("bd-api.kuwo.cn/api/service/advert/watch", () => json({ code: 200 }));
+  r.route("bd-api.kuwo.cn/api/play/music/v2/audioUrl", () => json({
+    code: 200,
+    data: {
+      audioUrl: "https://bd-lv.kuwo.cn/preview.flac",
+      audioHttpsUrl: "https://bd-lv.kuwo.cn/preview.flac",
+      format: "flac",
+      bitrate: 2000,
+      size: "21.54Mb",
+      duration: 120,
+    },
+  }));
+  const { default: kuwoBodian } = await r.module("gateway/sources/kuwo-bodian.js");
+  const result = await kuwoBodian.resolve({
+    track: { ...TRACK, duration: 292000 },
+    rid: "123",
+    quality: "lossless",
+    deadline: r.clock.now() + 8000,
+  });
+  assert.equal(result, null);
+  const brs = r.requests
+    .filter((request) => request.url.includes("/api/play/music/v2/audioUrl"))
+    .map((request) => new URL(request.url).searchParams.get("br"));
+  assert.deepEqual(brs, ["2000kflac", "320kmp3"]);
 });
 
 test("波点签名：按排序后的查询串做 md5，320/128 档位与时间戳可控", async () => {

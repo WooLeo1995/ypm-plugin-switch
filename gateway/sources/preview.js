@@ -1,7 +1,7 @@
 // 「能播」不等于「是这首歌」：酷我在没有版权 / 权益时不会报错，而是换成一个约 11 秒的
 // 广告，或者一段 120 秒的试听。探测只能证明直链活着，证明不了它是完整曲目。
 //
-// 这里按音源返回的文件大小和码率估时长，命中下面任一条就判为片段：
+// 这里优先用音源接口给出的真实时长（秒），没有时按文件大小和码率估时长，命中任一条就判为片段：
 //   1. 不足 30 秒 —— 广告；
 //   2. 曲目超过 3 分钟，而资源在 100–135 秒之间 —— 酷我固定的 120 秒试听；
 //   3. 不足曲目时长的一半 —— 明显的截断。
@@ -16,8 +16,9 @@ export function secondsOf(size, bitRate) {
   return (bytes * 8) / (rate * 1000);
 }
 
-export function looksLikePreview(size, bitRate, durationMs) {
-  const actual = secondsOf(size, bitRate);
+export function looksLikePreview(size, bitRate, durationMs, actualSeconds = 0) {
+  const reported = Number(actualSeconds);
+  const actual = reported > 0 ? reported : secondsOf(size, bitRate);
   const expected = (Number(durationMs) || 0) / 1000;
   if (!actual) return false;
   if (actual < 30) return true;
