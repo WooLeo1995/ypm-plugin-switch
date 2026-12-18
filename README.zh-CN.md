@@ -8,7 +8,7 @@
 
 ## 功能
 
-- **免登录网易云曲库**：歌曲、专辑、歌手、歌单搜索（支持翻页）、搜索联想与热门搜索；首页推荐歌单与推荐新歌；排行榜、最新专辑、分类热门歌单；专辑、歌手、歌单详情；原文与翻译 LRC 歌词。
+- **免登录网易云曲库**：歌曲、专辑、歌手、歌单搜索（支持翻页）、搜索联想与热门搜索；首页推荐歌单与推荐新歌；排行榜、最新专辑、分类热门歌单；专辑、歌手、歌单详情；原文与翻译 LRC 歌词，接口提供逐字歌词（YRC）时一并提供行 / 字级时间数据（是否逐字显示由宿主决定）。
 - **多音源网关**：内置 GDStudio 与酷我音源，按顺序解析播放直链，任一环节失败自动换下一个。
 - **酷我搜索兜底**：网易云搜不到、或只搜到同名翻唱 / 伴奏 / DJ 版时，自动改用酷我搜索；结果直接走酷我音源播放，翻页、喜欢和加入本地歌单都可用。
 - **歌手页专辑补全**：歌手页在网易云专辑之外，用 QQ 音乐的匿名专辑列表补上缺失的专辑（例如《脆弱一分钟》）；打开专辑读 QQ 的曲目，播放仍交给网关从酷我 / GDStudio 解析。只补曲库元数据，不登录 QQ。QQ 演唱会专辑里的曲目会自动补上「(Live)」，方便和酷我上的同一场录音匹配；酷我也没收的场次仍可能提示无可用音源。
@@ -29,7 +29,7 @@
 需要 YesPlayMusic **3.0.0 或更新版本**。插件在应用内置的 QuickJS 里运行，不需要 Node.js、服务端、API 密钥或额外程序。
 
 - **方式一（推荐）**：打开 **设置 → 插件 → 从本地文件夹安装…**，选择包含 `plugin.json` 的插件文件夹。如果拿到的是 ZIP，请先解压；不要只选择 `plugin.json` 文件。
-- **方式二**：在 **设置 → 插件 → 安装插件** 中粘贴 `github.com/WooLeo1995/ypm-plugin-switch`，应用会使用最新 Release 里的 `.zip`。也支持 `github.com/WooLeo1995/ypm-plugin-switch/releases/tag/v0.7.1`、ZIP 或 `plugin.json` 链接，详见 [插件开发指南](https://github.com/qier222/YesPlayMusic/blob/main/docs/plugins.md)。
+- **方式二**：在 **设置 → 插件 → 安装插件** 中粘贴 `github.com/WooLeo1995/ypm-plugin-switch`，应用会使用最新 Release 里的 `.zip`。也支持 `github.com/WooLeo1995/ypm-plugin-switch/releases/tag/v0.8.0`、ZIP 或 `plugin.json` 链接，详见 [插件开发指南](https://github.com/qier222/YesPlayMusic/blob/main/docs/plugins.md)。
 
 安装前应用会列出插件需要的网络权限（网易云 eapi、GDStudio、网易云 CDN、酷我搜索 / 波点 / 移动 / CDN、QQ 音乐匿名接口与封面）。确认并启用后，在 **设置 → 插件 → 音乐来源** 中选择「音源网关」，或点击侧边栏左下角的头像切换。
 
@@ -104,7 +104,7 @@
 
 ## 播放前校验与熔断
 
-- **片段识别**：酷我对无版权曲目不报错，而是换成广告或试听。移动接口核对返回的 `rid` 是否等于请求的 `rid`、码率是否低于 32kbps；波点接口用文件大小和码率估时长：不足 30 秒、曲目超过 3 分钟而资源落在 100–135 秒（酷我固定的 120 秒试听）、或不足曲目时长的一半，都判失败，避免把广告或试听当成整首歌。
+- **片段识别**：酷我对无版权曲目不报错，而是换成广告或试听。移动接口核对返回的 `rid` 是否等于请求的 `rid`、码率是否低于 32kbps；波点接口优先用接口返回的 `duration` 实际秒数判断，缺失时才用文件大小和码率估时长：不足 30 秒、曲目超过 3 分钟而资源落在 100–135 秒（酷我固定的 120 秒试听）、或不足曲目时长的一半，都判失败，避免把广告或试听当成整首歌。
 - **探测**：优先发 `HEAD` 请求。2xx 且内容类型为音频 / 视频 / `application/octet-stream`，或带有 `Content-Length`，视为可播放；返回 `text/html`、JSON、XML 等错误页视为失效（过期签名常见这种表现）。`HEAD` 被拒绝（403 / 405 / 501）或网络出错时，退化为 `Range: bytes=0-0` 的 `GET` 再确认一次。2xx 但没有任何类型或长度信息时也会采信，避免误杀正常 CDN。4xx / 5xx、超时和网络错误都判为不可用。
 - **直链缓存**：成功解析的直链会在内存中复用最多 10 分钟；校验时间在 2 分钟内的直链直接返回，超过 2 分钟会重新探测，失效则丢弃并重新解析。
 - **熔断**：同一音源连续第 1 / 2 / 3 次硬失败分别冷却 30 秒 / 2 分钟 / 10 分钟，成功一次即清零。健康状态保存在插件数据目录中，重启应用后仍然有效。
@@ -120,8 +120,11 @@
 | 跳过播放前校验 | 关闭 | 打开后跳过直链探测，可能遇到失效链接。 |
 | 停用 GDStudio 音源 | 关闭 | 停用后只使用酷我音源。 |
 | 停用酷我音源 | 关闭 | 停用后只使用 GDStudio 音源。 |
+| 隐藏歌词翻译 | 关闭 | 歌词接口只返回原文，隐藏独立翻译；对网易云在线歌词、QQ 与酷我歌词都生效。当前歌曲需切换到其他歌曲再切回才会重新获取歌词。 |
 
-布尔设置在未改动时是关闭状态；两个音源族可以同时停用，但那样无法播放，插件会提示至少启用一个。无损 FLAC 只在音源确实返回 FLAC 时提供：请求无损时 GDStudio 会先要 FLAC，拿不到再退 320k MP3；酷我链路只请求 MP3，因此通常最高为 320k。
+布尔设置在未改动时是关闭状态；两个音源族可以同时停用，但那样无法播放，插件会提示至少启用一个。无损 FLAC 只在音源确实返回 FLAC 时提供：请求无损时 GDStudio 与酷我波点都会先要 FLAC，拿不到再退 320k MP3；酷我移动链路仍只请求 MP3。
+
+「隐藏歌词翻译」默认关闭；开启后歌词接口只返回原文歌词（逐字歌词行内的译文也一并隐藏），对网易云在线歌词、QQ 与酷我歌词都生效。宿主会缓存歌词，当前歌曲需切换到其他歌曲再切回才会重新获取。
 
 ## 音源网关自检页
 
@@ -143,7 +146,7 @@
 先打开侧边栏「音源网关」看自检结果，确认网络能访问相关域名（如有代理，请确认代理对插件请求生效）；再检查是否在设置里同时停用了 GDStudio 和酷我。第三方接口偶尔波动，可稍后重试。
 
 **为什么选「无损」拿到的不是 FLAC？**
-音质是请求偏好，不是保证。第三方音源是否提供无损取决于歌曲、版权与上游策略；酷我链路只请求 MP3。插件会在可用档位内尽量满足，不会用试听片段冒充完整歌曲。
+音质是请求偏好，不是保证。第三方音源是否提供无损取决于歌曲、版权与上游策略；没有 FLAC 时音源会回退到 320k 或更低码率 MP3。插件会在可用档位内尽量满足，不会用试听片段冒充完整歌曲。
 
 **需要登录吗？会员歌曲能解锁吗？**
 不需要登录，插件不接入账号体系，也没有会员、购买或下载功能。能否播放只取决于第三方音源是否有该曲的可匹配直链；很多在官方客户端里需要会员的歌曲，只要第三方音源有资源就能播放，没有时会明确提示。插件自身不做鉴权绕过，播放能力完全取决于第三方音源是否提供该曲的可播直链。
@@ -197,6 +200,6 @@ node scripts/live-check.mjs --verbose  # 同时输出插件日志
 
 ## 协议与致谢
 
-本项目以 [MIT 许可](LICENSE) 发布。音源解析逻辑移植自 [TIMER-err/qplayer-netease-plugin](https://github.com/TIMER-err/qplayer-netease-plugin) 与 [TIMER-err/qplayer-qqmusic-plugin](https://github.com/TIMER-err/qplayer-qqmusic-plugin) 的 `src/unblock.js`（MIT）；曲库接口约定与插件工程结构仅参考了 [lymzzyh/ypm-plugin-netease](https://github.com/lymzzyh/ypm-plugin-netease) 与 [lymzzyh/ypm-plugin-qqmusic](https://github.com/lymzzyh/ypm-plugin-qqmusic)（MIT），未直接复制其代码。完整版权声明与商标归属见 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)。
+本项目以 [MIT 许可](LICENSE) 发布。音源解析逻辑移植自 [TIMER-err/qplayer-netease-plugin](https://github.com/TIMER-err/qplayer-netease-plugin) 与 [TIMER-err/qplayer-qqmusic-plugin](https://github.com/TIMER-err/qplayer-qqmusic-plugin) 的 `src/unblock.js`（MIT）；曲库接口约定与插件工程结构参考了 [lymzzyh/ypm-plugin-netease](https://github.com/lymzzyh/ypm-plugin-netease) 与 [lymzzyh/ypm-plugin-qqmusic](https://github.com/lymzzyh/ypm-plugin-qqmusic)（MIT），其中 YRC 逐字歌词解析、隐藏歌词翻译设置及文案改写自 [lymzzyh/ypm-plugin-netease](https://github.com/lymzzyh/ypm-plugin-netease)，其余未直接复制其代码。完整版权声明与商标归属见 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)。
 
 网易云音乐、QQ 音乐、酷我音乐、GDStudio、YesPlayMusic 的名称与图标归各自权利人所有。本插件是非官方社区项目，与上述公司或项目没有隶属、合作或背书关系，也不分发音频或凭据。

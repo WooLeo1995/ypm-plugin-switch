@@ -8,7 +8,7 @@ It keeps the **catalog** and the **audio sources** separate. The catalog (search
 
 ## Features
 
-- **NetEase catalog without signing in**: track, album, artist and playlist search with paging, search suggestions and hot searches; recommended playlists and new songs on the home page; charts, new albums and popular playlists by category; album, artist and playlist details; original and translated LRC lyrics.
+- **NetEase catalog without signing in**: track, album, artist and playlist search with paging, search suggestions and hot searches; recommended playlists and new songs on the home page; charts, new albums and popular playlists by category; album, artist and playlist details; original and translated LRC lyrics (translations can be hidden), with line / word timing data passed to the host when word-level YRC lyrics are available (the host decides whether to render word-level).
 - **Multi-source gateway**: GDStudio and Kuwo sources are tried in order; a failure switches to the next one automatically.
 - **Kuwo search fallback**: when NetEase has no match, or only covers / instrumentals / DJ edits of the query, the plugin searches Kuwo instead. Those results play directly from Kuwo, with paging, likes and local playlists supported.
 - **Artist album fill-in**: artist pages add albums that NetEase is missing from QQ Music's anonymous album list (for example *脆弱一分钟*). Opening one reads its tracks from QQ; playback still goes through the gateway (Kuwo / GDStudio). Only catalog metadata is added, with no QQ sign-in. Tracks on QQ live albums get a "(Live)" suffix so they can match the same recording on Kuwo; shows Kuwo does not have may still report no playable source.
@@ -29,7 +29,7 @@ It keeps the **catalog** and the **audio sources** separate. The catalog (search
 YesPlayMusic **3.0.0 or newer** is required. The plugin runs in the app's built-in QuickJS engine; no Node.js, server, API key or extra program is needed.
 
 - **Option 1 (recommended)**: open **Settings → Plugins → Install from local folder…** and select the plugin folder that contains `plugin.json`. If you downloaded a ZIP, extract it first; do not select only the `plugin.json` file.
-- **Option 2**: open **Settings → Plugins → Install plugin** and paste `github.com/WooLeo1995/ypm-plugin-switch`; the app installs the `.zip` from the latest Release. Release tag (`.../releases/tag/v0.7.1`), ZIP and `plugin.json` links also work; see the [plugin development guide](https://github.com/qier222/YesPlayMusic/blob/main/docs/plugins.md).
+- **Option 2**: open **Settings → Plugins → Install plugin** and paste `github.com/WooLeo1995/ypm-plugin-switch`; the app installs the `.zip` from the latest Release. Release tag (`.../releases/tag/v0.8.0`), ZIP and `plugin.json` links also work; see the [plugin development guide](https://github.com/qier222/YesPlayMusic/blob/main/docs/plugins.md).
 
 Before installation the app lists the network permissions the plugin needs (NetEase eapi, GDStudio, NetEase CDN, Kuwo search / Bodian / mobile / CDN, QQ Music anonymous APIs and covers). After confirming and enabling it, choose **Source gateway** under **Settings → Plugins → Music source**, or click the avatar at the bottom-left of the sidebar.
 
@@ -119,8 +119,11 @@ Failures and fallback:
 | Skip pre-playback verification | Off | Skips link probing when on; stale links may be returned. |
 | Disable GDStudio source | Off | When on, only Kuwo sources are used. |
 | Disable Kuwo source | Off | When on, only GDStudio sources are used. |
+| Hide lyric translations | Off | Returns original lyrics only, hiding separate translations for NetEase online, QQ and Kuwo lyrics alike. Switch to another track and back to refetch lyrics for the current track. |
 
-Boolean settings are off until changed. Both source families can be disabled, but then playback cannot work and the plugin asks you to enable at least one. Lossless FLAC is available only when a source actually returns FLAC: for lossless, GDStudio asks for FLAC first and falls back to 320k MP3; the Kuwo routes request MP3 only, so 320k is usually their ceiling.
+Boolean settings are off until changed. Both source families can be disabled, but then playback cannot work and the plugin asks you to enable at least one. Lossless FLAC is available only when a source actually returns FLAC: for lossless, GDStudio and the Kuwo Bodian route ask for FLAC first and fall back to 320k MP3 when no FLAC is available; the Kuwo mobile route still requests MP3.
+
+**Hide lyric translations** is off by default. When on, lyric responses contain original text only (including per-line translations in word-level lyrics) for NetEase online, QQ and Kuwo lyrics alike. The host caches lyrics, so switch to another track and back to refetch them for the current track.
 
 ## Source gateway self-test page
 
@@ -142,7 +145,7 @@ Every enabled source lacks a playable resource for that track, or all returned l
 Open the **Source gateway** page and check the self-test results. Make sure the network can reach the required domains and that a proxy, if any, applies to plugin requests. Also check that you did not disable both GDStudio and Kuwo in settings. Third-party endpoints occasionally fluctuate; retry later.
 
 **Why is "Lossless" not FLAC?**
-Quality is a request preference, not a guarantee. Whether lossless is available depends on the track, the rights and the upstream policy; the Kuwo routes request MP3 only. The plugin tries the best available tier and never substitutes a preview clip for the full track.
+Quality is a request preference, not a guarantee. Whether lossless is available depends on the track, the rights and the upstream policy; each source may fall back to 320k or lower-quality MP3 when it has no FLAC. The plugin tries the best available tier and never substitutes a preview clip for the full track.
 
 **Do I need to sign in? Can membership tracks be unlocked?**
 No sign-in is needed. The plugin does not integrate with any account system and has no membership, purchase or download features. Playback depends only on whether a third-party source has a matching direct link; many tracks that require membership in the official app can play when a source has the resource, and when none does the plugin says so clearly. The plugin itself does not bypass authentication; whether a track plays depends entirely on whether a third-party source offers a playable direct link for it.
@@ -165,7 +168,7 @@ No. Saving stores only a basic playlist snapshot in the plugin data directory; n
 ## Privacy and compliance
 
 - **No sign-in**: no account credentials, cookies, tokens or passwords are requested or stored; catalog requests use the anonymous eapi.
-- **Clip detection**: Kuwo does not fail for unlicensed tracks; it swaps in an ad or a preview. The mobile route rejects a reply whose `rid` differs from the requested one or whose bitrate is below 32 kbps; the Bodian route estimates duration from file size and bitrate and rejects clips under 30 seconds, a 100-135 second reply for a track longer than three minutes (Kuwo's fixed 120-second preview), or anything under half the track length. Version-length differences across platforms are left alone.
+- **Clip detection**: Kuwo does not fail for unlicensed tracks; it swaps in an ad or a preview. The mobile route rejects a reply whose `rid` differs from the requested one or whose bitrate is below 32 kbps; the Bodian route uses the duration reported by the API when present and otherwise estimates it from file size and bitrate, rejecting clips under 30 seconds, a 100-135 second reply for a track longer than three minutes (Kuwo's fixed 120-second preview), or anything under half the track length. Version-length differences across platforms are left alone.
 - **Pre-playback probing**: only a lightweight probe is sent to a candidate link (`HEAD`, or a one-byte `Range GET` when needed); the full audio is never read.
 - **Minimal network access**: the plugin only contacts the domains declared in `plugin.json` (NetEase eapi, GDStudio, NetEase CDN, Kuwo search / Bodian / mobile / CDN).
 - **No downloads, no audio redistribution**: the plugin resolves links and probes their availability; playback is done by the host player. It bundles, caches and redistributes no audio files.
@@ -197,6 +200,6 @@ The plugin API follows the [YesPlayMusic plugin development guide](https://githu
 
 ## License and acknowledgements
 
-Released under the [MIT License](LICENSE). Source resolution logic is ported from `src/unblock.js` in [TIMER-err/qplayer-netease-plugin](https://github.com/TIMER-err/qplayer-netease-plugin) and [TIMER-err/qplayer-qqmusic-plugin](https://github.com/TIMER-err/qplayer-qqmusic-plugin) (MIT). The catalog API conventions and plugin engineering structure only reference [lymzzyh/ypm-plugin-netease](https://github.com/lymzzyh/ypm-plugin-netease) and [lymzzyh/ypm-plugin-qqmusic](https://github.com/lymzzyh/ypm-plugin-qqmusic) (MIT); none of their code was copied. Full copyright notices and trademark attribution are in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+Released under the [MIT License](LICENSE). Source resolution logic is ported from `src/unblock.js` in [TIMER-err/qplayer-netease-plugin](https://github.com/TIMER-err/qplayer-netease-plugin) and [TIMER-err/qplayer-qqmusic-plugin](https://github.com/TIMER-err/qplayer-qqmusic-plugin) (MIT). The catalog API conventions and plugin engineering structure reference [lymzzyh/ypm-plugin-netease](https://github.com/lymzzyh/ypm-plugin-netease) and [lymzzyh/ypm-plugin-qqmusic](https://github.com/lymzzyh/ypm-plugin-qqmusic) (MIT); the YRC word-level lyric parser, the hide-lyric-translation setting and its copy are adapted from [lymzzyh/ypm-plugin-netease](https://github.com/lymzzyh/ypm-plugin-netease); no other code was copied. Full copyright notices and trademark attribution are in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 
 NetEase Cloud Music, QQ Music, Kuwo Music, GDStudio and YesPlayMusic names and logos belong to their respective owners. This is an independent community project, not affiliated with, endorsed by or sponsored by any of them, and it distributes no audio or credentials.

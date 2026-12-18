@@ -31,6 +31,7 @@ catalog/                   网易云匿名曲库 + 酷我 / QQ 专辑补全 + �
   library.js               search / home / browse / album / artist / playlist / lyrics
   kuwo.js                  酷我搜索兜底、kw:<rid> 映射与元数据快照
   qq.js                    QQ 匿名歌手专辑 / 专辑详情 / 歌词与 qq:<mid> 快照
+  lyrics.js                歌词去噪 / 占位判定 / 酷我兜底 / YRC 逐字歌词解析
   playlists.js             免登录本地歌单：创建、改名、加歌、移歌、删除（host.storage）
 gateway/                   音源网关
   index.js                 resolveStream：排序、预算、缓存、熔断、探测、回退
@@ -48,7 +49,7 @@ gateway/                   音源网关
     kuwo-search.js         酷我搜索与匹配
     kuwo-bodian.js         酷我波点 audioUrl 接口
     kuwo-mobi.js           酷我移动 convert_url2 接口（响应要校验 rid / 码率）
-    preview.js             片段识别：按大小与码率估时长，明显短于曲目就判失败
+    preview.js             片段识别：优先用接口时长，否则按大小与码率估时长，明显短于曲目就判失败
     kuwo-des.js            酷我移动接口的 DES 变种加密（移植自参考实现）
 stream.js                  stream() 入口：补全曲目元数据后交给网关
 test/                      离线测试（mock host + mock fetch）
@@ -75,7 +76,7 @@ scripts/live-check.mjs     实网冒烟脚本（手动运行）
 | `savedAlbums({ offset })` | 音乐库「专辑」页：喜欢的歌、自建歌单、收藏歌单里的歌按 `album.id` 归类（每页 50） |
 | `savePlaylist({ id, on })` | 收藏 / 取消收藏某个网易云歌单（只存卡片元数据） |
 | `trackPlaylists({ trackId })` | 可选能力：这首歌已在哪些歌单里。上游当前只跳过「当前歌单」，尚未接入该能力；保留给后续宿主使用 |
-| `lyrics({ id })` | 原文 + 翻译 LRC |
+| `lyrics({ id })` | 原文 + 翻译 LRC；有逐字歌词（YRC）时附 `lines`（含 `words` 字级时间）；受 `hideLyricTranslation` 影响 |
 | `stream({ id, quality })` | 网关解析出的 `AudioStream` |
 | `trackMenu({ track })` / `menuAction({ id, track })` | 复制直链 / 检测音源 |
 | `testConnection({ settings })` | 3.1.0+，逐个音源自检 |
@@ -106,7 +107,7 @@ scripts/live-check.mjs     实网冒烟脚本（手动运行）
 
 - **存储**：`host.storage` 的 `localPlaylists` 键，结构为
   `{ next, items: [{ id: "local-<n>" | "local-liked", name, createdAt, updatedAt, fixed, tracks: [快照] }] }`。
-  歌曲快照只保留 `id / name / artists / album / duration / url`，不存音频、不上传。
+  歌曲快照只保留 `id / name / artists / album / duration / url`（QQ 曲目另存 `recordingTitle` 完整录音标题供换源匹配），不存音频、不上传。
 - **编号**：只接受 `local-<n>` 与内置的 `local-liked`；`playlist(id)` 按前缀路由，数字编号仍走网易云歌单详情。
 - **我喜欢的音乐**：`local-liked` 是固定歌单（`fixed: true`），始终排在 `playlists()` 第一位，
   名称由文案 `我喜欢的音乐` 提供，不能改名 / 删除；`like` 加入时插到最前，`removeFromPlaylist`
@@ -198,6 +199,24 @@ scripts/live-check.mjs     实网冒烟脚本（手动运行）
 - 曲目快照（`kwTracks` / `qqTracks`）会保留这些 id，所以喜欢 / 本地歌单里的曲目重启后
   仍然可以点歌手和专辑。
 
+## 歌词
+
+- 来源路由：`qq:<mid>` → `qqLyrics()`，`kw:<rid>` → `kuwoLyrics()`，其余数字编号走网易云匿名
+  `POST /api/song/lyric`。请求参数必须带 `tv/lv/rv/kv/yv/ytv/yrv = -1` 和 `_nmclfl: 1`；
+  实测（2026-12）不传 `yv/ytv/yrv` 时接口不返回 `yrc`（例如 `1294910319` 只有行级 LRC）。
+- 网易云 `lrc` 可用时返回 `{ lrc, translation, lines? }`；`catalog/lyrics.js` 的 `parseYrc()`
+  把 `data.yrc.lyric` 转成宿主 `Lyrics.lines`：行头 `[行起点ms,行时长ms]`，字级标签
+  `(字起点,字时长,未知)`，产出行 `{ start, end, text, translation?, words? }`。只按合法时间标签
+  切分，正文里的普通括号与不完整标签原样保留；没有字级标签的行退化为行级时间（不伪造 `words`）；
+  同一起点的多段合并成一行；译文 LRC 按时间戳对齐（容差 800ms，区间内的译文兜底）。
+- 宿主 `lyricLines()` 在 `lines` 非空时优先使用它；宿主 3.0.1 会解析 `words` 但 UI 目前只渲染
+  行级文本，本节数据为未来逐字渲染准备好。没有 `yrc` 时只返回 `lrc/translation`，不改变现有行为。
+- 占位语判定与酷我兜底保持原样：网易云不可用 / 只有占位语时用歌曲元数据去酷我找同一首歌的
+  LRC；兜底失败只降级为空歌词，不抛错。
+- `hideLyricTranslation`（布尔，默认关闭）：`lyrics()` 统一包装所有来源的返回，清空顶层
+  `translation` 并移除 `lines[].translation`，其他字段（含 `lines[].words`）保留。宿主会缓存
+  歌词，当前歌曲需切换到其他歌曲再切回才会重新获取。设置文案有 2 个 key，9 个 locale 同步。
+
 ## 音源接口
 
 每个音源模块默认导出一个对象：
@@ -232,7 +251,9 @@ export default {
 - 音源只返回候选地址，**不负责探测**；探测由网关统一做。
 - **拿到地址不等于拿到整首歌**：酷我对无版权曲目会换成广告（约 11 秒）或试听（120 秒），
   `preview.js` 负责识别（<30 秒、120 秒试听窗口、或不足曲目一半），片段一律按 `null`
-  处理，让网关继续找下一个音源。阈值不能按「接近曲目时长」定：同一首歌在不同平台的
+  处理，让网关继续找下一个音源。波点接口自带 `data.duration`（实际音频秒数）时优先按它判断——
+  FLAC 标称 2000kbps 但实际平均码率低得多，按标称码率估时长会把完整 FLAC 误判成试听。
+  阈值不能按「接近曲目时长」定：同一首歌在不同平台的
   版本长度本来就会差（实测酷我 200 秒 / 网易云 253 秒是同一首）。
 
 ## 网关算法
@@ -277,13 +298,14 @@ resolveStream({ track, quality })
 | `skipVerify` | boolean | `""` | 跳过播放前校验（不推荐） |
 | `disableGdstudio` | boolean | `""` | 停用 GDStudio 音源 |
 | `disableKuwo` | boolean | `""` | 停用酷我音源 |
+| `hideLyricTranslation` | boolean | `""` | 隐藏歌词翻译：只返回原文歌词（网易云在线、QQ、酷我歌词都生效） |
 | `mineOnly` | boolean | `""` | 音乐库「专辑」只包含喜欢的音乐与自建歌单（不拉取、也不列出收藏的歌单） |
 
 布尔项的「未设置」和「关闭」都是 `""`，所以一律用「停用 / 跳过」这种默认为假的语义。
 
 ## 已实测的音源事实
 
-以下均为 2026-11 实测，实现时以这些参数为准。
+以下为 2026-11 实测（酷我无损、QQ Live 录音标题与网易云 YRC 逐字歌词于 2026-12 复测），实现时以这些参数为准。
 
 ### 网易云匿名 eapi
 
@@ -295,6 +317,8 @@ resolveStream({ track, quality })
   `/api/v1/artist/{id}`、`/api/artist/albums/{id}`、`/api/personalized/playlist`、
   `/api/personalized/newsong`、`/api/toplist`、`/api/discovery/newAlbum`、
   `/api/playlist/list`、`/api/song/lyric`。
+- 歌词：`/api/song/lyric` 传 `tv/lv/rv/kv/yv/ytv/yrv=-1` 与 `_nmclfl: 1` 时，部分歌曲会在
+  `yrc.lyric` 里返回逐字歌词（2026-12 实测；不传 `yv/ytv/yrv` 则没有该字段）。
 - 匿名 `/api/song/enhance/player/url/v1` 一律返回空 `url`，所以**不把官方直链接入网关**。
 
 ### GDStudio
@@ -330,19 +354,26 @@ resolveStream({ track, quality })
 
 - `POST https://bd-api.kuwo.cn/api/service/advert/watch?uid=-1&token=&timestamp=1724306124436&sign=15a676d66285117ad714e8c8371691da`
   body `{"type":5,"subType":5,"musicId":0,"adToken":""}`；返回失败无妨，忽略。
-- `GET https://bd-api.kuwo.cn/api/play/music/v2/audioUrl?&br=<128kmp3|320kmp3>&musicId=<rid>&timestamp=<ms>&sign=<md5>`
+- `GET https://bd-api.kuwo.cn/api/play/music/v2/audioUrl?&br=<128kmp3|320kmp3|2000kflac>&musicId=<rid>&timestamp=<ms>&sign=<md5>`
   - `sign = md5("kuwotest" + 排序后的「查询串仅保留字母数字」 + "/api/play/music/v2/audioUrl")`
   - 查询串必须包含 `timestamp` 后再算签名。
-  - 返回 `data.audioUrl`（http）与 `data.audioHttpsUrl`（https）、`data.bitrate`、`data.size`。
+  - 返回 `data.audioUrl`（http）与 `data.audioHttpsUrl`（https）、`data.format`、`data.bitrate`、`data.size`、
+    `data.duration`（实际音频秒数，120 表示试听）。
 - 请求头：`user-agent: Dart/2.19 (dart:io)`、`plat: ar`、`channel: aliopen`、`devid`、`ver: 3.9.0`、
   `qimei36`。不要手动设置 `Host`。
-- `br=320kflac` 会静默降级成 128k mp3，所以只请求 mp3。
+- 实测（2026-12）`br=2000kflac` 可返回 FLAC（`format=flac`、`bitrate=2000`，URL 后缀 `.flac`，
+  Range 首字节为 `fLaC`，`data.duration` 与曲目时长一致）；没有无损权益时会返回 MP3
+  （实测有 320k，也有 128k），必须按 `format` / URL 后缀与 `bitrate` 记录真实类型和档位。
+- 无损请求若只拿到非 FLAC 且低于 320k 的 MP3，会再请求一轮 `br=320kmp3`，避免把低码率 MP3 当无损。
+  `br=320kflac` 不是有效档位，会静默降级成 128k mp3，不要使用。
 
 ### 酷我移动
 
 - `GET https://mobi.kuwo.cn/mobi.s?f=kuwo&q=<encodeURIComponent(base64(DES(query, "ylzsxkwm")))>`
   - `query = corp=kuwo&source=kwplayer_ar_5.1.0.0_B_jiakong_vh.apk&p2p=1&type=convert_url2&sig=0&format=mp3&rid=<rid>`
   - 返回文本 `format=mp3\r\nbitrate=320\r\nurl=<http 地址>...`
+- 实测（2026-12）移动端 `format=flac|mp3&br=2000kflac` 在唯一能出地址的样例上反而返回广告
+  （`rid` 被替换、`bitrate=1`），无损参数不可用；链路保持只请求 `format=mp3`。
 - 音频 CDN 实测域名 `*.kuwo.cn`（`bd-bj` / `bd-er` / `kw-bj` / `kw-er`），
   http 地址改成 https 后同样可播。
 
@@ -357,8 +388,12 @@ resolveStream({ track, quality })
     字段 `albumMid / albumName / albumType / publishDate / singerName`。
   - 专辑详情：`music.musichallAlbum.AlbumInfoServer.GetAlbumDetail`（`albumMid`）
     + `music.musichallAlbum.AlbumSongList.GetAlbumSongList`（`albumMid, begin:0, num:100`）
-    → `songs.data.songList[].songInfo`，字段 `mid / name / interval(秒) / singer[]`。
-  - 歌曲详情：`music.pf_song_detail_svr.get_song_detail_yqq`（`song_mid`）→ `data.track_info`。
+    → `songs.data.songList[].songInfo`，字段 `mid / name / title / interval(秒) / singer[]`；
+    `name` 是短显示名，`title` 带完整录音后缀（如 `别错过 (Live)`）。
+  - 歌曲详情：`music.pf_song_detail_svr.get_song_detail_yqq`（`song_mid`）→ `data.track_info`，
+    同样同时给出 `name` 与 `title`。
+  - 显示名保持 `name`；两者不同且未被专辑现场标记改写时，曲目对象另存 `recordingTitle` 供换源匹配。
+    版本限定语里 `live版` 与 `live` 视为同一版本，`live|伴奏`、`Live DJ版` 等仍按不同版本拒绝。
 - 歌词：`GET https://c.y.qq.com/lyric/fcgi-bin/fcg_query_lyric_new.fcg?songmid=<mid>&format=json&nobase64=1&g_tk=5381`
   → `{ lyric, trans }`；`nobase64=1` 时是明文 LRC。
 - 封面：`https://y.gtimg.cn/music/photo_new/T002R300x300M000<albumMid>.jpg`。

@@ -8,8 +8,8 @@
 
 | 上游项目 | 使用的部分 | 许可 |
 | --- | --- | --- |
-| [TIMER-err/qplayer-netease-plugin](https://github.com/TIMER-err/qplayer-netease-plugin) | `src/unblock.js` 中的 GDStudio、波点、酷我三条链路 | MIT，Copyright (c) 2026 TIMER-err |
-| [TIMER-err/qplayer-qqmusic-plugin](https://github.com/TIMER-err/qplayer-qqmusic-plugin) | `src/unblock.js` 中更严格的版本限定语匹配、波点 / 酷我 / GDStudio 搜索链路；`scripts/unblock.test.cjs` 中「春庭雪」换源污染回归样本 | MIT，Copyright (c) 2026 TIMER-err |
+| [TIMER-err/qplayer-netease-plugin](https://github.com/TIMER-err/qplayer-netease-plugin) | `src/unblock.js` 中的 GDStudio、波点、酷我三条链路（含按所选音质取流与 320k 回退） | MIT，Copyright (c) 2026 TIMER-err |
+| [TIMER-err/qplayer-qqmusic-plugin](https://github.com/TIMER-err/qplayer-qqmusic-plugin) | `src/unblock.js` 中更严格的版本限定语匹配（含 `live版` 归一化）、按所选音质取流、完整录音标题匹配、波点 / 酷我 / GDStudio 搜索链路；`scripts/unblock.test.cjs` 中「春庭雪」换源污染与「别错过 (Live)」回归样本 | MIT，Copyright (c) 2026 TIMER-err |
 
 ## 曲库与工程结构的参考
 
@@ -17,11 +17,11 @@
 
 | 上游项目 | 参考内容 | 许可 |
 | --- | --- | --- |
-| [lymzzyh/ypm-plugin-netease](https://github.com/lymzzyh/ypm-plugin-netease) | 网易云 eapi 端点、请求参数与曲库字段映射的公开实现 | MIT，Copyright (c) 2026 lymzzyh |
+| [lymzzyh/ypm-plugin-netease](https://github.com/lymzzyh/ypm-plugin-netease) | 网易云 eapi 端点、请求参数与曲库字段映射的公开实现；YRC 逐字歌词解析、隐藏歌词翻译设置及文案（改写） | MIT，Copyright (c) 2026 lymzzyh |
 | [lymzzyh/ypm-plugin-qqmusic](https://github.com/lymzzyh/ypm-plugin-qqmusic) | YesPlayMusic 插件 ABI 的用法与工程结构 | MIT，Copyright (c) 2026 lymzzyh |
 | [TIMER-err/qplayer-qqmusic-plugin](https://github.com/TIMER-err/qplayer-qqmusic-plugin) | `src/main.js` 中 QQ 音乐 musicu、smartbox 与匿名歌词接口的用法（歌手页专辑补全） | MIT，Copyright (c) 2026 TIMER-err |
 
-以上上游项目均以 MIT 许可发布。本项目的曲库客户端、数据映射、QQ 专辑补全与网关均为自行实现，两个 ypm-plugin 项目没有代码被直接复制；qplayer 的两个插件只有上述音源解析部分被移植改写，QQ 曲库接口为按其公开用法重写。所有上游项目与本项目没有隶属或背书关系。
+以上上游项目均以 MIT 许可发布。本项目的曲库客户端、数据映射、QQ 专辑补全与网关均为自行实现；两个 ypm-plugin 项目中，只有 `lymzzyh/ypm-plugin-netease` 的 YRC 逐字歌词解析、隐藏歌词翻译设置及文案被改写借鉴，其余没有代码被直接复制；qplayer 的两个插件只有上述音源解析部分被移植改写，QQ 曲库接口为按其公开用法重写。所有上游项目与本项目没有隶属或背书关系。
 
 ## MIT 许可声明
 
