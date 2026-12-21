@@ -19,6 +19,11 @@ function unavailable(message, attempts = []) {
   return error;
 }
 
+function withExpiry(stream, verifiedAt) {
+  if (!Number(verifiedAt)) return stream;
+  return { ...stream, expiresAt: verifiedAt + VERIFY_FRESH_MS };
+}
+
 function audioStream(found, requested) {
   const bitRate = Number(found.bitRate) || 0;
   const type = String(found.type || "mp3").toLowerCase();
@@ -58,11 +63,14 @@ async function resolveOnce({ track, quality, hostQuality } = {}) {
   // 1. 缓存直链：短时间内直接复用；超过 2 分钟重新探测，避免把过期地址交给播放器。
   const cached = cachedStream(trackId, requested);
   if (cached) {
-    if (!verify || Date.now() - (cached.verifiedAt || cached.at) < VERIFY_FRESH_MS) return cached.stream;
+    if (!verify || Date.now() - (cached.verifiedAt || cached.at) < VERIFY_FRESH_MS) {
+      return verify ? withExpiry(cached.stream, cached.verifiedAt) : cached.stream;
+    }
     const verdict = await probe(cached.stream.url, { timeout: 6000 });
     if (verdict.ok) {
-      rememberStream(trackId, requested, { ...cached, verifiedAt: Date.now() });
-      return cached.stream;
+      const verifiedAt = Date.now();
+      rememberStream(trackId, requested, { ...cached, verifiedAt });
+      return withExpiry(cached.stream, verifiedAt);
     }
     clearStream(trackId, requested);
     console.info(`[switch] cached url expired for ${trackId}: ${verdict.reason || verdict.status}`);
@@ -113,14 +121,15 @@ async function resolveOnce({ track, quality, hostQuality } = {}) {
         }
       }
       const stream = audioStream(found, requested);
+      const verifiedAt = verify ? Date.now() : 0;
       health.recordSuccess(provider.id, Date.now() - started);
       rememberStream(trackId, requested, {
         stream,
         provider: provider.id,
-        verifiedAt: verify ? Date.now() : 0,
+        verifiedAt,
       });
       console.info(`[switch] ${trackId} <- ${provider.id} ${qualityLabel(stream.quality)} ${stream.type} ${Date.now() - started}ms`);
-      return stream;
+      return withExpiry(stream, verifiedAt);
     } catch (error) {
       health.recordFailure(provider.id, error?.message || error);
       attempts.push(`${t(provider.label)}:${String(error?.message || error).slice(0, 80)}`);

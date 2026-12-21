@@ -510,6 +510,7 @@ test("stream：kw:<rid> 绕过网易云详情和酷我关键词搜索，直接�
     quality: "high",
     bitRate: 320,
     size: Math.round(8.4 * 1024 ** 2),
+    expiresAt: r.clock.now() + 2 * 60 * 1000,
   });
   assert.deepEqual(hosts(r.requests), ["bd-api.kuwo.cn", "bd-api.kuwo.cn", "bd-er.kuwo.cn"]);
   assert.ok(!r.requests.some((request) => request.url.includes("interfacepc.music.163.com")));
@@ -550,7 +551,7 @@ test("喜欢：酷我兜底曲目按缓存元数据加入「我喜欢的音乐�
   assert.equal(plain(await r.plugin.liked({ offset: 0 })).tracks.length, 0);
 });
 
-test("本地歌单：kw:<rid> 可加入、列出，并用于「已在歌单」判断", async () => {
+test("本地歌单：kw:<rid> 可加入、列出，并保留曲目编号", async () => {
   const r = await runtime();
   r.plugin.createPlaylist({ name: "本地" });
   stubEmptyNetease(r);
@@ -564,7 +565,6 @@ test("本地歌单：kw:<rid> 可加入、列出，并用于「已在歌单」�
   const local = await r.plugin.playlist({ id: "local-1" });
   assert.deepEqual(plain(local.tracks.map((track) => track.id)), ["kw:777"]);
   assert.equal(local.tracks[0].name, "冷门情歌");
-  assert.deepEqual(plain(r.plugin.trackPlaylists({ trackId: "kw:777" })), ["local-1"]);
 });
 
 test("持久化：重启后仍能用落盘的酷我元数据加入歌单", async () => {

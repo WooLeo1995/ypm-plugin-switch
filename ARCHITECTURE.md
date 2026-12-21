@@ -63,8 +63,8 @@ scripts/live-check.mjs     实网冒烟脚本（手动运行）
 | `search({ query, kind, offset })` | `tracks` / `albums` / `artists` / `playlists` |
 | `suggest({ query })` | 搜索联想 |
 | `hotSearches()` | 热门搜索 |
-| `home()` | 推荐歌单、推荐新歌、发现入口 |
-| `browse({ page })` | `""`、`charts`、`top:<id>`、`new-albums`、`playlists:<分类>:<偏移>`、`sources` |
+| `home()` | 推荐歌单、推荐新歌（发现入口由 `browse` 的 filters 提供） |
+| `browse({ page })` | `""`、`charts`、`top:<id>`、`new-albums`、`playlists:<分类>:<偏移>`、`sources`；filters 第一行是发现页导航，3.2+ 通过 Choice 进入自定义页面 |
 | `album({ id })` / `artist({ id })` | 详情 |
 | `playlist({ id })` | 详情；`local-<n>` 读本地歌单，数字编号读网易云歌单，并按本地收藏状态返回 `saved` |
 | `playlists()` | 本地歌单列表（音乐库「歌单」页使用） |
@@ -75,11 +75,10 @@ scripts/live-check.mjs     实网冒烟脚本（手动运行）
 | `like({ id, on })` | 加入 / 移出「我喜欢的音乐」 |
 | `savedAlbums({ offset })` | 音乐库「专辑」页：喜欢的歌、自建歌单、收藏歌单里的歌按 `album.id` 归类（每页 50） |
 | `savePlaylist({ id, on })` | 收藏 / 取消收藏某个网易云歌单（只存卡片元数据） |
-| `trackPlaylists({ trackId })` | 可选能力：这首歌已在哪些歌单里。上游当前只跳过「当前歌单」，尚未接入该能力；保留给后续宿主使用 |
 | `lyrics({ id })` | 原文 + 翻译 LRC；有逐字歌词（YRC）时附 `lines`（含 `words` 字级时间）；受 `hideLyricTranslation` 影响 |
-| `stream({ id, quality })` | 网关解析出的 `AudioStream` |
+| `stream({ id, quality })` | 网关解析出的 `AudioStream`；校验过的直链带 `expiresAt`（验证时间 + 2 分钟） |
 | `trackMenu({ track })` / `menuAction({ id, track })` | 复制直链 / 检测音源 |
-| `testConnection({ settings })` | 3.1.0+，逐个音源自检 |
+| `testConnection({ settings })` | 3.1.0+，使用传入的未保存设置逐个音源自检 |
 
 **不导出** `account` / `signIn` / `signOut` / `recent` 等账号能力，安装后不会出现登录入口；
 这里导出的 `liked` / `playlists` / `like` / `savedAlbums` 都是本地实现，不依赖任何账号——
@@ -122,13 +121,12 @@ scripts/live-check.mjs     实网冒烟脚本（手动运行）
 - **收藏歌单**：`savePlaylist` 把网易云歌单的卡片元数据（id / 名称 / 封面 / 作者 / 曲目数 /
   收藏时间）存在 `host.storage` 的 `savedPlaylists` 键，最多 500 个，不占自建歌单额度；
   `playlists()` 在自建歌单之后返回它们（`saved: true`、`mine: false`），打开时仍实时读取
-  网易云歌单详情。3.0.0 没有原生收藏按钮，所以 `trackMenu` 在「正在看某个网易云歌单」时
-  追加「收藏歌单 / 取消收藏歌单」条目，`menuAction` 完成收藏并提示；本地歌单与喜欢歌单
-  不显示该条目。不登录、不同步账号。
-- **3.0.0 的入口细节**：宿主对「别人的歌单」页面不把歌单 id 传给 `trackMenu`。所以打开
-  网易云歌单详情时，把 `{ id, name, trackIds }` 记在内存里；`trackMenu` 只有在「右键的
-  曲目属于最近打开的那个歌单」时才显示「收藏歌单：<歌单名>」/「取消收藏歌单：<歌单名>」。
-  打开本地歌单会清空这个上下文。它只是菜单展示用的短期状态，不写入存储，也不影响收藏数据。
+  网易云歌单详情。3.1+ 宿主已有原生收藏按钮，3.2 会把歌单 id 传给 `trackMenu`，插件在
+  `menuAction` 完成收藏后调用 `host.cache.invalidate(["playlist/<id>", "library/playlists"])`
+  通知宿主刷新；本地歌单与喜欢歌单不显示该条目。不登录、不同步账号。
+- **3.0.0 的入口细节**：3.0 宿主不把歌单 id 传给 `trackMenu`，也没有原生收藏按钮，所以
+  只有在 `host.cache` 不存在的 3.0 宿主上，插件才把 `{ id, name, trackIds }` 记在内存里，
+  按最近打开的歌单从上下文补出菜单；3.1+ 不再使用这个旧上下文。
 - **边界**：收藏的是别人的歌单，不能改名/删除；网易云下架后打开会正常报错。
 
 ## 搜索兜底（酷我）
@@ -215,7 +213,7 @@ scripts/live-check.mjs     实网冒烟脚本（手动运行）
   LRC；兜底失败只降级为空歌词，不抛错。
 - `hideLyricTranslation`（布尔，默认关闭）：`lyrics()` 统一包装所有来源的返回，清空顶层
   `translation` 并移除 `lines[].translation`，其他字段（含 `lines[].words`）保留。宿主会缓存
-  歌词，当前歌曲需切换到其他歌曲再切回才会重新获取。设置文案有 2 个 key，9 个 locale 同步。
+  歌词，当前歌曲需切换到其他歌曲再切回才会重新获取。设置文案有 2 个 key，17 个 locale 同步。
 
 ## 音源接口
 
@@ -274,6 +272,9 @@ resolveStream({ track, quality })
        d. 成功 → 记录健康、写缓存、返回 AudioStream
   6. 全部失败 → 写失败短缓存，抛 code=unavailable
 ```
+
+校验通过的 HTTP 直链附带 `expiresAt = 校验时间 + 2 分钟`；宿主续播或跳转前发现过期会重新调用
+`stream()`，插件随即重新探测缓存直链并续期。
 
 熔断退避：连续第 1 / 2 / 3 次硬失败分别冷却 30 秒 / 2 分钟 / 10 分钟，成功即清零。
 软失败（无匹配）只更新「最近未命中」，不冷却。
@@ -396,7 +397,8 @@ resolveStream({ track, quality })
     版本限定语里 `live版` 与 `live` 视为同一版本，`live|伴奏`、`Live DJ版` 等仍按不同版本拒绝。
 - 歌词：`GET https://c.y.qq.com/lyric/fcgi-bin/fcg_query_lyric_new.fcg?songmid=<mid>&format=json&nobase64=1&g_tk=5381`
   → `{ lyric, trans }`；`nobase64=1` 时是明文 LRC。
-- 封面：`https://y.gtimg.cn/music/photo_new/T002R300x300M000<albumMid>.jpg`。
+- 封面：`https://y.gtimg.cn/music/photo_new/T002R300x300M000<albumMid>.jpg`；网易云与 QQ 封面
+  会附带宿主 3.2 的 `images.{small,medium,large}`（`?param=256y256/512y512/1024y1024`）。
 - 播放地址 `music.vkey.GetVkey` 匿名返回 `101404`（无 purl），所以 QQ 曲目只借元数据，
   播放交给酷我 / GDStudio 的关键词匹配。
 
@@ -433,8 +435,8 @@ y.gtimg.cn                    QQ 专辑封面
 开发时用三层验证，全部在仓库内可复现：
 
 1. **离线测试**：`node --experimental-vm-modules --test test/*.test.mjs`
-   89 条，覆盖清单、曲库映射、本地歌单与「我喜欢的音乐」、收藏歌单（含右键上下文、saved 状态与 trackPlaylists）、匹配规则、
-   网关排序 / 熔断 / 缓存 / 探测、菜单、自检与 9 语言本地化，不访问真实网络。
+   159 条，覆盖清单、曲库映射、本地歌单与「我喜欢的音乐」、收藏歌单（含 3.0 右键上下文、saved 状态与缓存失效）、匹配规则、
+   网关排序 / 熔断 / 缓存 / 探测、响应式封面、直链过期时间、菜单、自检与 17 语言本地化，不访问真实网络。
 2. **实网冒烟**：`node scripts/live-check.mjs`
    31 项，真实请求曲库与音源，校验搜索、三档音质、缓存命中、无源歌曲、自检页、设置
    顺序、运行期主机是否都在网络权限内；断网时明确失败并退出。

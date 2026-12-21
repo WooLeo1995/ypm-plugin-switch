@@ -26,7 +26,6 @@ export {
   isLiked,
   like,
   savePlaylist,
-  trackPlaylists,
 } from "./catalog/playlists.js";
 export { stream } from "./stream.js";
 export { savedAlbums };
@@ -49,12 +48,26 @@ function saveTargetFor(track, playlistId) {
   // 宿主显式传了歌单 id：数字是网易云歌单，其余（local-*、喜欢歌单）都不可收藏，
   // 不能回退到「最近打开的歌单」上下文。
   if (param) return /^\d+$/.test(param) ? { id: param, name: "" } : null;
+  // 3.1+ 宿主已有原生收藏入口，3.2 起还会把歌单 id 传给 trackMenu；
+  // 只有 3.0 宿主（没有 host.cache）才回退到最近打开歌单的上下文。
+  if (host.cache && typeof host.cache.invalidate === "function") return null;
   return localPlaylists.playlistContextFor(track?.id);
+}
+
+function invalidateHostPlaylist(id) {
+  if (!host.cache || typeof host.cache.invalidate !== "function") return;
+  try {
+    host.cache.invalidate([`playlist/${id}`, "library/playlists"]);
+  } catch (error) {
+    console.warn("[switch] cache invalidate failed:", error?.message || error);
+  }
 }
 
 export async function browse({ page = "" } = {}) {
   const value = String(page || "");
-  if (value === "sources" || value.startsWith("sources:")) return browseSources();
+  if (value === "sources" || value.startsWith("sources:")) {
+    return library.withDiscoverNav(value, await browseSources());
+  }
   return library.browse({ page: value });
 }
 
@@ -90,6 +103,7 @@ export async function menuAction({ id: action, track, playlist } = {}) {
     if (!target) fail("unsupported", "未知菜单操作");
     const saved = localPlaylists.isSavedPlaylist(target.id);
     await localPlaylists.savePlaylist({ id: target.id, on: !saved });
+    invalidateHostPlaylist(target.id);
     return { toast: saved ? t("已取消收藏") : t("已收藏歌单") };
   }
   if (action !== "switch.copy" && action !== "switch.test") fail("unsupported", "未知菜单操作");
@@ -109,8 +123,8 @@ export async function menuAction({ id: action, track, playlist } = {}) {
   };
 }
 
-export async function testConnection() {
-  const results = await runSelfTest();
+export async function testConnection({ settings } = {}) {
+  const results = await runSelfTest(settings);
   if (!results.length) throw Object.assign(new Error(t("没有启用的音源")), { code: "setup" });
   const failed = results.filter((result) => !result.ok);
   if (failed.length) {

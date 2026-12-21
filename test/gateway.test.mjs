@@ -85,6 +85,7 @@ test("auto 默认顺序：GDStudio 按 ID 先取址，再 HEAD 探测并返回",
     quality: "high",
     bitRate: 320,
     size: 1024,
+    expiresAt: r.clock.now() + 2 * 60 * 1000,
   });
 });
 
@@ -147,6 +148,7 @@ test("prefer 与停用开关：酷我优先 / GDStudio 优先 / 单族停用", a
     quality: "high",
     bitRate: 320,
     size: Math.round(10.7 * 1024 ** 2),
+    expiresAt: r.clock.now() + 2 * 60 * 1000,
   });
 
   // 2) GDStudio 优先：即使酷我可用也先走 GDStudio。
@@ -339,7 +341,8 @@ test("直链缓存：2 分钟内直接命中，过期后重新探测，探测失
   assert.equal(r.requests.length, 3);
   assert.equal(r.requests[2].method, "HEAD");
   assert.equal(r.requests[2].url, GD_URL);
-  assert.deepEqual(plain(third), plain(first));
+  assert.equal(third.expiresAt, r.clock.now() + 2 * 60 * 1000);
+  assert.ok(third.expiresAt > first.expiresAt, "重新探测后续期");
 
   // 缓存地址再次过期且探测失败：清缓存、重新取址，探测通过后返回新直链。
   r.clock.advance(2 * 60 * 1000 + 1);

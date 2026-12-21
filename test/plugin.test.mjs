@@ -97,15 +97,9 @@ test("plugin.json：id、入口文件、图标、版本与播放能力合法", (
   assert.ok(versionAtLeast(manifest.version, "0.4.1"), `当前版本 ${manifest.version}`);
 });
 
-test("plugin.json：导航包含首页与喜欢页且不出现其它登录页，设置项与默认值完整", () => {
-  assert.ok(Array.isArray(manifest.navigation) && manifest.navigation.length >= 2);
-  // 首页与本地喜欢页是内置入口；登录相关页面（我的音乐、收藏专辑等）不能出现。
-  assert.deepEqual(
-    manifest.navigation.filter((entry) => entry.builtin).map((entry) => entry.builtin).sort(),
-    ["home", "liked"],
-  );
-  const sources = manifest.navigation.find((entry) => entry.page === "sources");
-  assert.equal(sources.title, "音源网关");
+test("plugin.json：不声明宿主已移除的 navigation，设置项与默认值完整", () => {
+  // 宿主 3.2 起不再读取 plugin.json 的 navigation；首页/喜欢页由导出的函数推断。
+  assert.equal(manifest.navigation, undefined);
 
   assert.deepEqual(manifest.settings.map((item) => item.key), [
     "quality",
@@ -237,29 +231,60 @@ test("testConnection 与 sources 页：逐个音源自检并展示回退顺序",
   assert.equal(page.subtitle, "每个音源用一首样例曲目解析并校验直链，重新进入本页会再次检测。");
   assert.equal(page.sections.length, 2);
   assert.equal(page.sections[0].title, "音源自检");
-  assert.deepEqual(plain(page.sections[0].links.map((link) => link.title)), [
+  assert.equal(page.sections[0].style, "modes");
+  assert.equal(page.sections[0].links, undefined, "宿主 3.2 起不再渲染 Section.links");
+  assert.deepEqual(plain(page.sections[0].modes.map((mode) => mode.title)), [
     "GDStudio",
     "酷我",
     "酷我移动",
     "GDStudio 搜索",
   ]);
-  for (const link of page.sections[0].links) {
-    assert.match(link.subtitle, /^可用 · \d+ms · /);
-    assert.equal(link.page, "sources");
+  for (const mode of page.sections[0].modes) {
+    assert.match(mode.subtitle, /^可用 · \d+ms · /);
   }
   assert.equal(page.sections[1].title, "回退顺序");
-  assert.deepEqual(plain(page.sections[1].links.map((link) => link.title)), [
+  assert.equal(page.sections[1].style, "modes");
+  assert.deepEqual(plain(page.sections[1].modes.map((mode) => mode.title)), [
     "1. GDStudio",
     "2. 酷我",
     "3. 酷我移动",
     "4. GDStudio 搜索",
   ]);
-  assert.deepEqual(plain(page.sections[1].links.map((link) => link.subtitle)), [
+  assert.deepEqual(plain(page.sections[1].modes.map((mode) => mode.subtitle)), [
     "GDStudio 音源",
     "酷我音源",
     "酷我音源",
     "GDStudio 音源",
   ]);
+  assert.deepEqual(plain(page.filters[0].map((choice) => choice.title)), [
+    "热门歌单",
+    "排行榜",
+    "最新专辑",
+    "音源网关",
+  ]);
+  assert.deepEqual(plain(page.filters[0].filter((choice) => choice.selected).map((choice) => choice.title)), ["音源网关"]);
+
+  // 设置弹窗里未保存的 settings 必须覆盖已保存设置。
+  const savedOff = await runtime({ settings: { disableGdstudio: "true" } });
+  stubSelfTestSuccess(savedOff);
+  assert.equal(await savedOff.plugin.testConnection({ settings: { disableGdstudio: "true" } }), "2 个音源可用");
+  assert.equal(await savedOff.plugin.testConnection({ settings: { disableGdstudio: "" } }), "4 个音源可用");
+  const trialOff = await runtime();
+  stubSelfTestSuccess(trialOff);
+  assert.equal(await trialOff.plugin.testConnection({ settings: { disableGdstudio: "true" } }), "2 个音源可用");
+  await assert.rejects(
+    trialOff.plugin.testConnection({ settings: { disableGdstudio: "true", disableKuwo: "true" } }),
+    (error) => error.code === "setup" && error.message === "没有启用的音源",
+  );
+  const registry = await trialOff.module("gateway/registry.js");
+  assert.deepEqual(
+    plain(registry.orderedProviders({ prefer: "kuwo" }).map((provider) => provider.id)),
+    ["kuwo-bodian", "kuwo-mobi", "gdstudio", "gdstudio-search"],
+  );
+  assert.deepEqual(
+    plain(registry.orderedProviders({ prefer: "gdstudio" }).map((provider) => provider.id)),
+    ["gdstudio", "gdstudio-search", "kuwo-bodian", "kuwo-mobi"],
+  );
 
   // 关键词音源没搜到样例曲目不算故障（接口可达），只有取址失败的音源计为失败。
   const partial = await runtime();
@@ -306,6 +331,7 @@ test("stream()：先补全曲目元数据再做网关解析，元数据缓存避
     quality: "high",
     bitRate: 320,
     size: 1024,
+    expiresAt: r.clock.now() + 2 * 60 * 1000,
   });
   const detail = r.requests.find((request) => request.url.endsWith("/eapi/v3/song/detail"));
   assert.deepEqual(JSON.parse(detail.payload.c), [{ id: "42" }]);

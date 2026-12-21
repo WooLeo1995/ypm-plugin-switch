@@ -119,6 +119,21 @@ test("收藏的歌单：曲目现拉一次，专辑并进来；同一张专辑�
   assert.equal(r.requests.length, calls, "收藏歌单只拉一次");
 });
 
+test("收藏歌单增删后，专辑快照立刻更新，不等 15 秒过期", async () => {
+  const r = await runtime({
+    storage: {
+      [STORAGE_KEY]: likedState([track(1)]),
+    },
+  });
+  r.route("/eapi/v6/playlist/detail", () => playlistResponse("123", [song(11, 20)]));
+
+  assert.deepEqual(plain(await r.plugin.savedAlbums({})).map((album) => album.id), ["8"]);
+  await r.plugin.savePlaylist({ id: "123", on: true });
+  assert.deepEqual(plain(await r.plugin.savedAlbums({})).map((album) => album.id), ["8", "20"]);
+  await r.plugin.savePlaylist({ id: "123", on: false });
+  assert.deepEqual(plain(await r.plugin.savedAlbums({})).map((album) => album.id), ["8"]);
+});
+
 test("收藏歌单拉取失败：不影响喜欢的歌与自建歌单", async () => {
   const r = await runtime({
     storage: {

@@ -116,15 +116,6 @@ export async function home() {
     style: "shelf",
     playlists: (recommended.result || []).map((value) => model.playlist(value)),
   });
-  sections.push({
-    title: t("发现音乐"),
-    links: [
-      { title: t("排行榜"), page: "charts" },
-      { title: t("最新专辑"), page: "new-albums" },
-      { title: t("热门歌单"), page: "playlists:全部:0" },
-      { title: t("音源网关"), page: "sources" },
-    ],
-  });
   return { title: t("网易云音乐"), subtitle: t("免登录曲库 · 自动切换音源"), sections };
 }
 
@@ -342,10 +333,36 @@ async function metaForLyrics(value) {
 
 const CATEGORIES = ["全部", "华语", "欧美", "日语", "韩语", "轻音乐", "古典", "电子"];
 
+// 宿主 3.2 起不再读取 plugin.json 的 navigation，也不再渲染 Section.links；
+// 自定义页面统一通过 Discover 页的 filters Choice 进入。
+export function withDiscoverNav(value, page) {
+  const kind = value === "" || value.startsWith("playlists:")
+    ? "playlists"
+    : value.startsWith("top:")
+      ? "charts"
+      : value.startsWith("sources")
+        ? "sources"
+        : value;
+  const choices = [
+    {
+      title: t("热门歌单"),
+      page: kind === "playlists" && value ? value : "playlists:全部:0",
+      selected: kind === "playlists",
+    },
+    { title: t("排行榜"), page: "charts", selected: kind === "charts" },
+    { title: t("最新专辑"), page: "new-albums", selected: kind === "new-albums" },
+    { title: t("音源网关"), page: "sources", selected: kind === "sources" },
+  ];
+  return { ...page, filters: [choices, ...(Array.isArray(page.filters) ? page.filters : [])] };
+}
+
 export async function browse({ page = "" } = {}) {
   const value = String(page || "");
-
   if (value === "sources" || value.startsWith("sources:")) fail("unsupported", "音源网关页面由插件入口处理");
+  return withDiscoverNav(value, await browsePage(value));
+}
+
+async function browsePage(value) {
   if (value === "daily") fail("unsupported", "每日推荐需要登录，本插件不支持登录");
 
   if (value === "charts") {

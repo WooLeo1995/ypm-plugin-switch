@@ -97,7 +97,16 @@ test("like：首次请求 eapi 详情并写快照，新歌在前，重复 like �
     id: "42",
     name: "歌曲42",
     artists: [{ id: "7", name: "歌手" }],
-    album: { id: "8", name: "专辑", imageUrl: "https://p1.music.126.net/cover.jpg" },
+    album: {
+      id: "8",
+      name: "专辑",
+      imageUrl: "https://p1.music.126.net/cover.jpg",
+      images: {
+        small: "https://p1.music.126.net/cover.jpg?param=256y256",
+        medium: "https://p1.music.126.net/cover.jpg?param=512y512",
+        large: "https://p1.music.126.net/cover.jpg?param=1024y1024",
+      },
+    },
     duration: 200000,
     url: "https://music.163.com/song?id=42",
   });

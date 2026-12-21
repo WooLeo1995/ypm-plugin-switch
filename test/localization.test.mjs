@@ -1,4 +1,4 @@
-// 本地化：源码与 plugin.json 中的中文 UI 文案必须被 9 个语言文件完整覆盖。
+// 本地化：源码与 plugin.json 中的中文 UI 文案必须被 17 个语言文件完整覆盖。
 // key 抽取规则（docs-i18n 的 locales 必须与此完全一致）：
 //   1. 扫描 index.js、stream.js、i18n.js 与 catalog/、gateway/ 下全部 .js；
 //   2. 只取双引号字符串字面量中包含中文（U+3400-U+9FFF）的值；
@@ -9,7 +9,7 @@ import path from "node:path";
 import test from "node:test";
 import { root, runtime } from "./runtime.mjs";
 
-export const LOCALE_NAMES = ["de", "en", "es", "fr", "ja", "ko", "ru", "zh-CN", "zh-TW"];
+export const LOCALE_NAMES = ["de", "en", "es", "fr", "id", "it", "ja", "ko", "nl", "pl", "pt", "ru", "th", "tr", "vi", "zh-CN", "zh-TW"];
 const CJK = /[\u3400-\u9fff]/;
 // 非 UI 文案：页面 id 会被宿主当作不透明参数回传；样例曲目是音乐元数据，保留原文。
 const NON_UI = new Set([
@@ -97,7 +97,7 @@ test("源码与 plugin.json 的中文 UI 文案 key 集合稳定，样例元数�
   assert.ok(keys.every((key) => key.length > 0 && CJK.test(key)));
 });
 
-test("locales 下恰好是 9 个语言文件且都是合法 JSON 对象", () => {
+test("locales 下恰好是 17 个语言文件且都是合法 JSON 对象", () => {
   assert.deepEqual([...locales.keys()].sort(), [...LOCALE_NAMES].sort());
   for (const [locale, dictionary] of locales) {
     assert.equal(typeof dictionary, "object", locale);
@@ -105,7 +105,7 @@ test("locales 下恰好是 9 个语言文件且都是合法 JSON 对象", () => 
   }
 });
 
-test("9 种语言与源码 key 集合完全一致，占位符一致，zh-CN 保留原文", () => {
+test("17 种语言与源码 key 集合完全一致，占位符一致，zh-CN 保留原文", () => {
   for (const locale of LOCALE_NAMES) {
     const dictionary = locales.get(locale);
     assert.ok(dictionary, `缺少 locales/${locale}.json`);

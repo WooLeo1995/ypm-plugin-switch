@@ -2,6 +2,7 @@
 // 资料库 = 我喜欢的音乐 + 我自建的歌单 + 收藏的网易云歌单。前两者是本地快照，直接分组；
 // 收藏歌单只存了卡片元数据，曲目要现拉，所以按歌单缓存一次，并限制第一次等待多久。
 import { flag, t } from "../i18n.js";
+import * as model from "./models.js";
 import { playlist } from "./library.js";
 import { albumSources, savedAlbumSources } from "./playlists.js";
 
@@ -22,7 +23,7 @@ const savedAlbumsByPlaylist = new Map();
 /// 专辑范围：`all`（默认，含收藏歌单）或 `mine`（插件设置「专辑页只包含我的歌单」：喜欢的音乐 + 自建歌单）。
 const scope = () => (flag("mineOnly") ? "mine" : "all");
 
-let snapshot = { at: 0, scope: "", cards: [] };
+let snapshot = { at: 0, scope: "", saved: "", cards: [] };
 let building = null;
 
 /// 宿主的 `savedAlbums`：音乐库「专辑」页一页一页取。
@@ -32,20 +33,25 @@ export async function savedAlbums({ offset = 0 } = {}) {
   return cards.slice(start, start + PAGE);
 }
 
+const savedSignature = (current) => (current === "mine"
+  ? ""
+  : savedAlbumSources().map((card) => `${card.id}:${card.trackCount}`).join("|"));
+
 async function albumCards() {
   const current = scope();
+  const saved = savedSignature(current);
   if (building) return building;
-  // 设置改了立刻重建，不等快照过期。
-  if (snapshot.scope === current && Date.now() - snapshot.at < SNAPSHOT_TTL_MS) {
+  // 设置改了或收藏歌单增删后立刻重建，不等快照过期。
+  if (snapshot.scope === current && snapshot.saved === saved && Date.now() - snapshot.at < SNAPSHOT_TTL_MS) {
     return snapshot.cards;
   }
-  building = build(current).finally(() => {
+  building = build(current, saved).finally(() => {
     building = null;
   });
   return building;
 }
 
-async function build(current) {
+async function build(current, saved) {
   const { liked, local } = albumSources();
   const savedLists = current === "mine" ? [] : savedAlbumSources();
   if (savedLists.length) await warmSavedPlaylists();
@@ -54,7 +60,7 @@ async function build(current) {
     ...local.map(albumsOfTracks),
     ...savedLists.map((card) => savedAlbumsByPlaylist.get(card.id)?.albums ?? []),
   ]);
-  snapshot = { at: Date.now(), scope: current, cards };
+  snapshot = { at: Date.now(), scope: current, saved, cards };
   return cards;
 }
 
@@ -102,7 +108,8 @@ function albumsOfTracks(tracks) {
       card = {
         id,
         name: String(album.name || t("未知专辑")),
-        imageUrl: String(album.imageUrl || ""),
+        ...model.imageFields(album.imageUrl),
+        ...(album.images ? { images: album.images } : {}),
         artists: (track.artists || []).map((artist) => ({
           id: String(artist?.id || ""),
           name: String(artist?.name || ""),

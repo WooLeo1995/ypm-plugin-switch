@@ -588,12 +588,15 @@ async function main() {
   // 8. 音源自检页
   await check("browse({page:'sources'}) 自检 4 个音源", async () => {
     const page = await withTimeout(() => plugin.browse({ page: "sources" }), SELFTEST_TIMEOUT_MS, "音源自检");
-    const links = page?.sections?.[0]?.links;
-    if (!Array.isArray(links) || links.length !== 4) {
-      throw new Error(`自检结果 ${Array.isArray(links) ? links.length : "缺失"} 条，期望 4 条`);
+    const modes = page?.sections?.[0]?.modes;
+    if (!Array.isArray(modes) || modes.length !== 4) {
+      throw new Error(`自检结果 ${Array.isArray(modes) ? modes.length : "缺失"} 条，期望 4 条`);
     }
-    if (links.some((link) => !link?.title || !link?.subtitle)) throw new Error("有自检结果缺少标题或说明");
-    const states = links.map((link) => ({ title: String(link.title), state: String(link.subtitle).split("·")[0].trim() }));
+    if (modes.some((mode) => !mode?.title || !mode?.subtitle)) throw new Error("有自检结果缺少标题或说明");
+    if (!page?.filters?.[0]?.some((choice) => choice?.page === "sources" && choice?.selected)) {
+      throw new Error("发现页入口 filters 缺少选中的「音源网关」");
+    }
+    const states = modes.map((mode) => ({ title: String(mode.title), state: String(mode.subtitle).split("·")[0].trim() }));
     const okCount = states.filter((item) => item.state === "可用").length;
     const summary = states.map((item) => `${item.title}=${item.state}`).join(" / ");
     if (!okCount) throw new Error(`4 个音源全部不可用：${summary}`);

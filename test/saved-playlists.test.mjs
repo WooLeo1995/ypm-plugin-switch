@@ -85,6 +85,11 @@ test("savePlaylist：拉取网易云歌单卡片并落库，重复收藏不重�
     id: "3778678",
     name: "网易云歌单3778678",
     imageUrl: "https://p3.music.126.net/3778678.jpg",
+    images: {
+      small: "https://p3.music.126.net/3778678.jpg?param=256y256",
+      medium: "https://p3.music.126.net/3778678.jpg?param=512y512",
+      large: "https://p3.music.126.net/3778678.jpg?param=1024y1024",
+    },
     description: "",
     owner: "创建者",
     trackCount: 12,
@@ -264,6 +269,7 @@ test("menuAction：收藏/取消收藏歌单只走 storage 与 eapi，返回对�
   assert.deepEqual(plain(await r.plugin.menuAction({ id: "switch.save-playlist", playlist: "3778678" })), {
     toast: "已收藏歌单",
   });
+  assert.deepEqual(r.state.invalidations, [["playlist/3778678", "library/playlists"]]);
   assert.equal(storedSaved(r).items.length, 1);
   assert.deepEqual(storedSaved(r).items[0], {
     id: "3778678",
@@ -279,6 +285,7 @@ test("menuAction：收藏/取消收藏歌单只走 storage 与 eapi，返回对�
     toast: "已取消收藏",
   });
   assert.deepEqual(storedSaved(r).items, []);
+  assert.deepEqual(r.state.invalidations.at(-1), ["playlist/3778678", "library/playlists"]);
 
   // 第三次 → 重新收藏（savedAt 前推，顺序仍第一）。
   r.clock.advance(1000);
@@ -418,8 +425,8 @@ test("deletePlaylist 对收藏的网易云歌单等价取消收藏", async () =>
 });
 
 
-test("歌单上下文：打开网易云歌单后，未传 playlist 的菜单只对该歌单成员出现", async () => {
-  const r = await runtime();
+test("3.0 宿主歌单上下文：未传 playlist 时按最近打开的歌单显示", async () => {
+  const r = await runtime({ hostCache: false });
   const menu = (track) => plain(r.plugin.trackMenu({ track }));
   const base = [
     { id: "switch.copy", title: "复制音源直链" },
@@ -472,8 +479,8 @@ test("歌单上下文：打开网易云歌单后，未传 playlist 的菜单只�
   assert.deepEqual(menu(TRACK), base);
 });
 
-test("歌单上下文：收藏后菜单变「取消收藏歌单：歌单名」，menuAction 也能按上下文收藏/取消", async () => {
-  const r = await runtime();
+test("3.0 宿主歌单上下文：收藏后菜单同步，menuAction 也能按上下文收藏/取消", async () => {
+  const r = await runtime({ hostCache: false });
   stubPlaylistDetail(r, { 3778678: playlistWithTracks(3778678, "热歌榜", [42, 43]) });
   await r.plugin.playlist({ id: "3778678" });
 
@@ -522,7 +529,7 @@ test("歌单上下文：收藏后菜单变「取消收藏歌单：歌单名」�
   );
 });
 
-test("歌单上下文：数字 playlist 参数优先，仍显示通用「收藏歌单/取消收藏歌单」", async () => {
+test("3.1+ 宿主：未传 playlist 时不再使用过期上下文，数字参数仍生效", async () => {
   const r = await runtime();
   stubPlaylistDetail(r, {
     3778678: playlistWithTracks(3778678, "热歌榜", [42]),
@@ -531,6 +538,10 @@ test("歌单上下文：数字 playlist 参数优先，仍显示通用「收藏�
   await r.plugin.playlist({ id: "3778678" });
 
   const titles = (options) => plain(r.plugin.trackMenu(options)).map((item) => item.title);
+  // 3.1+ 宿主已有原生收藏入口，且 3.2 会传歌单 id；未传时不再回退到最近打开的歌单。
+  assert.deepEqual(titles({ track: TRACK }), [
+    "复制音源直链", "检测音源可用性",
+  ]);
   // 数字参数不带歌单名：即使曲目属于上下文歌单，也只显示通用标题。
   assert.deepEqual(titles({ track: TRACK, playlist: "12345" }), [
     "复制音源直链", "检测音源可用性", "收藏歌单",

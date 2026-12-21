@@ -134,6 +134,7 @@ export async function runtime(options = {}) {
   const state = {
     language: "zh-CN",
     settings: {},
+    invalidations: [],
     ...options,
   };
   state.settings = { ...(options.settings || {}) };
@@ -310,6 +311,11 @@ export async function runtime(options = {}) {
     openURL: (url) => {
       opened.push(String(url));
       state.opened = String(url);
+    },
+    cache: options.hostCache === false ? undefined : {
+      invalidate: (paths) => {
+        state.invalidations.push(paths == null ? null : Array.isArray(paths) ? [...paths] : [String(paths)]);
+      },
     },
   };
 

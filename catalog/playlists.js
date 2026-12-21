@@ -48,7 +48,7 @@ function savedSummary(item) {
   return {
     id: item.id,
     name: item.name,
-    imageUrl: item.imageUrl,
+    ...model.imageFields(item.imageUrl),
     description: "",
     owner: item.owner,
     trackCount: item.trackCount,
@@ -191,7 +191,7 @@ function summary(item) {
   return {
     id: item.id,
     name: item.fixed ? t("我喜欢的音乐") : item.name,
-    imageUrl: cover,
+    ...model.imageFields(cover),
     description: "",
     owner: t("本地歌单"),
     trackCount: item.tracks.length,
@@ -203,10 +203,15 @@ function summary(item) {
 }
 
 function cloneTrack(track) {
+  const album = { ...(track.album || {}) };
+  if (album.imageUrl && !album.images) {
+    const images = model.imagesOf(album.imageUrl);
+    if (images) album.images = images;
+  }
   return {
     ...track,
     artists: (track.artists || []).map((artist) => ({ ...artist })),
-    album: { ...(track.album || {}) },
+    album,
   };
 }
 
@@ -298,17 +303,6 @@ export function playlists() {
     .sort((left, right) => (right.savedAt - left.savedAt) || 0)
     .map(savedSummary);
   return [summary(liked), ...regular.map(summary), ...saved];
-}
-
-// 宿主用它从「添加到歌单」里排除已经包含这首歌的歌单（可选 ABI，宿主不支持时忽略）。
-export function trackPlaylists({ trackId } = {}) {
-  const id = String(trackId ?? "");
-  if (!id) return [];
-  const state = load();
-  ensureLiked(state);
-  return state.items
-    .filter((item) => item.tracks.some((track) => track.id === id))
-    .map((item) => item.id);
 }
 
 export function localPlaylist({ id } = {}) {

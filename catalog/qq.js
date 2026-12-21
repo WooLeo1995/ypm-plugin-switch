@@ -68,7 +68,7 @@ function mapAlbum(raw) {
   return {
     id: qqAlbumId(mid),
     name: name || t("未知专辑"),
-    imageUrl: coverOf(mid),
+    ...model.imageFields(coverOf(mid)),
     artists: [{ id: artistLink(singer), name: singer || t("未知歌手") }],
     trackCount: total,
     released: text(raw?.publishDate),
@@ -104,7 +104,7 @@ function mapTrack(song, album) {
     artists: (singers.length ? singers : [{ name: t("未知歌手") }])
       .map((singer) => ({ id: artistLink(decode(singer?.name)), name: decode(singer?.name) || t("未知歌手") })),
     album: album
-      ? { id: album.id, name: album.name, imageUrl: album.imageUrl }
+      ? { id: album.id, name: album.name, ...model.imageFields(album.imageUrl) }
       : { id: "", name: decode(song?.album?.name) || t("未知专辑") },
     duration: Number(song?.interval) > 0 ? Number(song.interval) * 1000 : 0,
     url: `https://y.qq.com/n/ryqq/songDetail/${mid}`,
@@ -306,7 +306,7 @@ export async function qqArtist(name) {
   const artist = {
     id: `qq-artist:${mid}`,
     name: singerName,
-    imageUrl: `https://y.gtimg.cn/music/photo_new/T001R300x300M000${pmid}.jpg`,
+    ...model.imageFields(`https://y.gtimg.cn/music/photo_new/T001R300x300M000${pmid}.jpg`),
   };
   const tracks = rows.map((song) => {
     const album = song?.album?.mid

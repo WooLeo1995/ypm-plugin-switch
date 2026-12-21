@@ -48,8 +48,8 @@ async function testProvider(provider) {
   }
 }
 
-export async function runSelfTest() {
-  return Promise.all(providerList().map(async (provider) => ({
+export async function runSelfTest(settings) {
+  return Promise.all(providerList(settings).map(async (provider) => ({
     provider,
     ...(await testProvider(provider)),
   })));
@@ -64,18 +64,18 @@ export async function browseSources() {
     sections: [
       {
         title: t("音源自检"),
-        links: results.map((result) => ({
+        style: "modes",
+        modes: results.map((result) => ({
           title: t(result.provider.label),
           subtitle: `${result.ok ? t("可用") : t("不可用")} · ${result.ms}ms · ${result.detail}`,
-          page: "sources",
         })),
       },
       {
         title: t("回退顺序"),
-        links: order.map((provider, index) => ({
+        style: "modes",
+        modes: order.map((provider, index) => ({
           title: `${index + 1}. ${t(provider.label)}`,
           subtitle: provider.family === "gdstudio" ? t("GDStudio 音源") : t("酷我音源"),
-          page: "sources",
         })),
       },
     ],

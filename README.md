@@ -15,13 +15,13 @@ It keeps the **catalog** and the **audio sources** separate. The catalog (search
 - **Cross-source links**: artist and album names on Kuwo / QQ tracks, and the links in Now Playing and the lyrics view, are clickable. Artists resolve to the NetEase artist page (falling back to QQ), while albums open the Kuwo or QQ album detail.
 - **Pre-playback availability check**: candidate direct links are probed before they reach the player, so expired or broken URLs are not handed over.
 - **Circuit breaker and caching**: repeated failures cool down and recover on success; a track that just failed is not retried immediately.
-- **"Source gateway" sidebar page**: shows per-source sample self-test results and the current fallback order.
+- **"Source gateway" page in Discover**: open it from the Discover page's filter row to see per-source sample self-test results and the current fallback order.
 - **Track context menu** (shown only for tracks from this plugin): copy the source direct link or check source availability.
 - **Local playlists without sign-in**: use **Add to playlist → New playlist** in a track's context menu; playlists and track snapshots are stored in the plugin data directory and survive restarts, and tracks can be removed. Rename, drag-to-reorder and delete-playlist are exported through the plugin API; whether the player shows those entries depends on its version.
 - **Hearts and Liked Songs**: clicking the heart button in the player adds the track to the fixed **Liked Songs** playlist, and clicking it again removes it; the state is stored in the plugin data directory and survives restarts.
 - **Albums from your library**: the library's **Albums** tab groups your tracks by album, one record per album, drawing on **Liked Songs**, the playlists you created, and the NetEase playlists you saved (the latter's tracks are fetched once in the background and then cached). Liking a song puts its album on the shelf, and once its last liked song is unliked the album comes off. It needs no sign-in, and there is no separate saved-albums list. The **Albums page only includes my own lists** plugin setting drops the saved-playlist part entirely (nothing is fetched or listed), leaving Liked Songs and the playlists you created.
 - **Saved playlists**: while browsing a NetEase playlist, right-click a **song in that playlist**; the menu shows **Save playlist: playlist name** (or **Unsave playlist: playlist name** when already saved). Saving stores only a snapshot of the playlist's basic information in the plugin data directory — no sign-in, no account sync. Saved playlists appear on the **Playlists** page after user-created playlists, marked as saved, up to 500, and do not count toward the 100 user-created playlist limit.
-- **Nine interface languages**: follows the YesPlayMusic interface language.
+- **Seventeen interface languages**: follows the YesPlayMusic interface language.
 - **No sign-in entry point**: the plugin does not export `account`, `signIn`, `signOut` or other account-bound features, and offers no membership, purchase or download capability. The `savedAlbums` list behind the library's **Albums** tab is derived from locally liked songs, not from an account.
 
 ## Installation
@@ -37,7 +37,7 @@ Before installation the app lists the network permissions the plugin needs (NetE
 
 1. After selecting the "Source gateway" music source, search, home, album, artist and NetEase playlist contents come mainly from the NetEase catalog; track searches fall back to Kuwo when NetEase has no matching result, and artist pages add albums missing from NetEase via QQ Music. The **Playlists** page of the music library also lists local playlists, Liked Songs and saved playlists.
 2. Double-click a track to play it. The gateway first fills in the title, artists and duration through the anonymous API, then asks the sources for direct links in order; only a link that passes probing is returned to the player.
-3. The **Source gateway** sidebar page shows each source's self-test result and the current fallback order.
+3. Open **Source gateway** from the Discover page's filter row to see each source's self-test result and the current fallback order.
 4. In the track context menu, **Copy source direct link** resolves and copies a currently usable link; **Check source availability** tries immediately and reports the result.
 
 ### Search fallback
@@ -55,16 +55,15 @@ This only applies to **track** search; playlist, album and artist pages are unaf
 Local playlists need no sign-in and are not synced to a NetEase account:
 
 1. In a track's context menu choose **Add to playlist**, then **New playlist**, and enter a name to create a playlist containing that track. Tracks can also be added to an existing local playlist.
-2. The plugin reports which playlists already contain the track (the optional `trackPlaylists` capability). The current host only skips the playlist the menu was opened from; once the host uses the capability, every playlist already containing the track is hidden.
 2. Local playlists appear on the **Playlists** page of the music library. Open one to play it, or remove tracks from it.
 3. Playback still goes through the source gateway: a local playlist stores only metadata snapshots, never audio, so whether a track plays depends on whether a source offers a playable direct link.
-4. Rename, drag-to-reorder and delete-playlist are exported by the plugin; whether their interface entries appear depends on the player version. The YesPlayMusic 3.0.0 interface currently offers creating a playlist, adding tracks and removing tracks from a playlist.
+4. Rename, drag-to-reorder and delete-playlist are exported by the plugin; whether their interface entries appear depends on the player version.
 
 ### Saved playlists
 
 Saved playlists keep NetEase playlists without signing in, and they are not synced to a NetEase account:
 
-1. Open a NetEase playlist and right-click a **track inside that playlist**; the menu shows **Save playlist: playlist name**, or **Unsave playlist: playlist name** when already saved. Click it to save or unsave. The YesPlayMusic 3.0.0 "other people's playlists" page does not pass the playlist ID to the context menu, so the plugin remembers the most recently opened NetEase playlists and their tracks and only shows this entry on tracks that belong to one of them; opening a local playlist or Liked Songs clears this context, so the entry does not appear there. If the host does pass the playlist ID directly, the menu may show the plain **Save playlist / Unsave playlist** entries without the name.
+1. Open a NetEase playlist and right-click a **track inside that playlist**; the menu shows **Save playlist / Unsave playlist** (YesPlayMusic 3.2 passes the playlist ID directly, so it appears as the plain entry). YesPlayMusic 3.1+ also has a native save button on the playlist page. On 3.0, which does not pass the playlist ID, the plugin falls back to the most recently opened NetEase playlists for showing this entry; that legacy context is not used on 3.1+.
 2. Saved playlists appear on the **Playlists** page of the music library after user-created playlists and are marked as saved. Open one to browse and play it like a normal NetEase playlist; playback still goes through the source gateway.
 3. Saving keeps only a basic snapshot (name, cover, creator, track count and saved time), not the full track list or audio. When you open a saved playlist, its contents are still read from the anonymous NetEase API.
 4. Up to 500 playlists can be saved; this count is separate and does not use the 100 user-created playlist limit. Local playlists and Liked Songs cannot be saved.
@@ -127,12 +126,12 @@ Boolean settings are off until changed. Both source families can be disabled, bu
 
 ## Source gateway self-test page
 
-The **Source gateway** page in the sidebar contains two sections:
+Open **Source gateway** from the Discover page's filter row; the page contains two sections:
 
 - **Source self-test**: for every enabled source, one fixed sample track is resolved end to end and the returned direct link is probed. Different sources use different samples (the GDStudio and Kuwo routes do not share the same sample), so a copyright change at one catalog does not make "sample not found" look like "endpoint broken". Entering the page again runs the checks again; each result includes availability, elapsed time and the reason. If a keyword source is reachable but the sample track is not found, it is marked available with "Endpoint reachable; sample track not found" — that means the route itself works, not that playback failed.
 - **Fallback order**: the order in which the gateway tries sources under the current settings, numbered from 1.
 
-The "Test connection" button in the plugin settings (available in YesPlayMusic 3.1.0+) runs the same self-test: it reports the number of available sources when all pass, the number of unavailable ones on failure, and asks you to enable a source when none is enabled.
+The "Test connection" button in the plugin settings (available in YesPlayMusic 3.1.0+) runs the same self-test using the unsaved values in the dialog: it reports the number of available sources when all pass, the number of unavailable ones on failure, and asks you to enable a source when none is enabled.
 
 The self-test uses fixed sample tracks only. Passing it does not mean every track can play; conversely, one failing route does not mean the other sources are unavailable.
 
@@ -142,7 +141,7 @@ The self-test uses fixed sample tracks only. Passing it does not mean every trac
 Every enabled source lacks a playable resource for that track, or all returned links are stale. Common causes are that a third-party source has no rights for the track, only covers or instrumentals (which strict matching rejects), or is temporarily rate-limiting. This is expected: the plugin never substitutes a preview clip or a cover for the original, and it does not attempt to bypass official authentication. Try again later.
 
 **Nothing plays at all?**
-Open the **Source gateway** page and check the self-test results. Make sure the network can reach the required domains and that a proxy, if any, applies to plugin requests. Also check that you did not disable both GDStudio and Kuwo in settings. Third-party endpoints occasionally fluctuate; retry later.
+Open **Source gateway** from the Discover page and check the self-test results. Make sure the network can reach the required domains and that a proxy, if any, applies to plugin requests. Also check that you did not disable both GDStudio and Kuwo in settings. Third-party endpoints occasionally fluctuate; retry later.
 
 **Why is "Lossless" not FLAC?**
 Quality is a request preference, not a guarantee. Whether lossless is available depends on the track, the rights and the upstream policy; each source may fall back to 320k or lower-quality MP3 when it has no FLAC. The plugin tries the best available tier and never substitutes a preview clip for the full track.
@@ -196,7 +195,7 @@ node scripts/live-check.mjs --verbose  # also print plugin logs
 
 The script first checks that the `plugin.json` network permissions cover every host requested at runtime, then exercises search, all three quality tiers, an unavailable track, direct-link caching and the self-test. It exits with code 0 when everything passes.
 
-The plugin API follows the [YesPlayMusic plugin development guide](https://github.com/qier222/YesPlayMusic/blob/main/docs/plugins.md). When changing copy, update all nine locales under `locales/` and run the localization test.
+The plugin API follows the [YesPlayMusic plugin development guide](https://github.com/qier222/YesPlayMusic/blob/main/docs/plugins.md). When changing copy, update all seventeen locales under `locales/` and run the localization test.
 
 ## License and acknowledgements
 

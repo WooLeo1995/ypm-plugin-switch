@@ -109,17 +109,5 @@
       "link": "https://github.com/WooLeo1995/ypm-plugin-switch",
       "help": "如果这个插件对你有用，欢迎到 GitHub 点个 Star ⭐ 支持作者"
     }
-  ],
-  "navigation": [
-    {
-      "builtin": "home"
-    },
-    {
-      "builtin": "liked"
-    },
-    {
-      "title": "音源网关",
-      "page": "sources"
-    }
   ]
 }

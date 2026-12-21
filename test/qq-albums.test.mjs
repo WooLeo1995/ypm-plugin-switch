@@ -135,6 +135,11 @@ test("artist：把 QQ 专辑补进歌手页，同名网易云专辑不重复", a
     id: "qq-album:000z1DIM3sRMSp",
     name: "脆弱一分钟",
     imageUrl: "https://y.gtimg.cn/music/photo_new/T002R300x300M000000z1DIM3sRMSp.jpg",
+    images: {
+      small: "https://y.gtimg.cn/music/photo_new/T002R300x300M000000z1DIM3sRMSp.jpg?param=256y256",
+      medium: "https://y.gtimg.cn/music/photo_new/T002R300x300M000000z1DIM3sRMSp.jpg?param=512y512",
+      large: "https://y.gtimg.cn/music/photo_new/T002R300x300M000000z1DIM3sRMSp.jpg?param=1024y1024",
+    },
     artists: [{ id: "artist:林宥嘉", name: "林宥嘉" }],
     trackCount: 1,
     released: "2018-07-24",
@@ -200,6 +205,11 @@ test("album：QQ 专辑详情映射为 qq:<mid> 曲目并写入缓存", async ()
       id: "qq-album:000z1DIM3sRMSp",
       name: "脆弱一分钟",
       imageUrl: "https://y.gtimg.cn/music/photo_new/T002R300x300M000000z1DIM3sRMSp.jpg",
+      images: {
+        small: "https://y.gtimg.cn/music/photo_new/T002R300x300M000000z1DIM3sRMSp.jpg?param=256y256",
+        medium: "https://y.gtimg.cn/music/photo_new/T002R300x300M000000z1DIM3sRMSp.jpg?param=512y512",
+        large: "https://y.gtimg.cn/music/photo_new/T002R300x300M000000z1DIM3sRMSp.jpg?param=1024y1024",
+      },
     },
     duration: 192000,
     url: "https://y.qq.com/n/ryqq/songDetail/001tIvDL3161CU",
@@ -371,7 +381,6 @@ test("喜欢 / 本地歌单：qq:<mid> 使用缓存元数据", async () => {
   assert.equal(r.requests.length, before, "缓存中的 QQ 曲目不应再联网");
 
   assert.deepEqual(plain((await r.plugin.liked({ offset: 0 })).tracks.map((track) => track.id)), ["qq:001tIvDL3161CU"]);
-  assert.deepEqual(plain(r.plugin.trackPlaylists({ trackId: "qq:001tIvDL3161CU" })).sort(), ["local-1", "local-liked"]);
   assert.deepEqual(plain((await r.plugin.playlist({ id: "local-1" })).tracks.map((track) => track.id)), ["qq:001tIvDL3161CU"]);
 });
 

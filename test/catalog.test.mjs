@@ -136,11 +136,21 @@ test("search 分页与歌曲映射，空关键词与非法类型不发请求", a
     id: "6452",
     name: "周杰伦",
     imageUrl: "https://p1.music.126.net/artist.jpg",
+    images: {
+      small: "https://p1.music.126.net/artist.jpg?param=256y256",
+      medium: "https://p1.music.126.net/artist.jpg?param=512y512",
+      large: "https://p1.music.126.net/artist.jpg?param=1024y1024",
+    },
   }]);
   assert.deepEqual(mapped.album, {
     id: "18905",
     name: "叶惠美",
     imageUrl: "https://p2.music.126.net/album.jpg",
+    images: {
+      small: "https://p2.music.126.net/album.jpg?param=256y256",
+      medium: "https://p2.music.126.net/album.jpg?param=512y512",
+      large: "https://p2.music.126.net/album.jpg?param=1024y1024",
+    },
     artists: [{ id: "6452", name: "周杰伦", imageUrl: "" }],
     trackCount: 11,
     released: new Date(1059321600000).toISOString().slice(0, 10),
@@ -206,6 +216,11 @@ test("search 的专辑、歌手、歌单类型与映射", async () => {
     id: "18905",
     name: "叶惠美",
     imageUrl: "https://p2.music.126.net/album.jpg",
+    images: {
+      small: "https://p2.music.126.net/album.jpg?param=256y256",
+      medium: "https://p2.music.126.net/album.jpg?param=512y512",
+      large: "https://p2.music.126.net/album.jpg?param=1024y1024",
+    },
     artists: [{ id: "6452", name: "周杰伦", imageUrl: "" }],
     trackCount: 11,
     released: new Date(1059321600000).toISOString().slice(0, 10),
@@ -221,6 +236,11 @@ test("search 的专辑、歌手、歌单类型与映射", async () => {
     id: "6452",
     name: "周杰伦",
     imageUrl: "https://p1.music.126.net/a.jpg",
+    images: {
+      small: "https://p1.music.126.net/a.jpg?param=256y256",
+      medium: "https://p1.music.126.net/a.jpg?param=512y512",
+      large: "https://p1.music.126.net/a.jpg?param=1024y1024",
+    },
   });
 
   const playlists = await r.plugin.search({ query: "测试", kind: "playlists" });
@@ -229,6 +249,11 @@ test("search 的专辑、歌手、歌单类型与映射", async () => {
     id: "999",
     name: "测试歌单",
     imageUrl: "https://p3.music.126.net/cover.jpg",
+    images: {
+      small: "https://p3.music.126.net/cover.jpg?param=256y256",
+      medium: "https://p3.music.126.net/cover.jpg?param=512y512",
+      large: "https://p3.music.126.net/cover.jpg?param=1024y1024",
+    },
     description: "歌单描述",
     owner: "测试用户",
     trackCount: 3,
@@ -369,6 +394,11 @@ test("album：专辑与曲目映射，曲目沿用同一个专辑对象", async 
     id: "18905",
     name: "叶惠美",
     imageUrl: "https://p2.music.126.net/album.jpg",
+    images: {
+      small: "https://p2.music.126.net/album.jpg?param=256y256",
+      medium: "https://p2.music.126.net/album.jpg?param=512y512",
+      large: "https://p2.music.126.net/album.jpg?param=1024y1024",
+    },
     artists: [{ id: "6452", name: "周杰伦", imageUrl: "" }],
     trackCount: 11,
     released: new Date(1059321600000).toISOString().slice(0, 10),
@@ -402,6 +432,11 @@ test("artist：歌手、热门歌曲、专辑；专辑列表失败可容忍", as
     id: "6452",
     name: "周杰伦",
     imageUrl: "https://p1.music.126.net/artist.jpg",
+    images: {
+      small: "https://p1.music.126.net/artist.jpg?param=256y256",
+      medium: "https://p1.music.126.net/artist.jpg?param=512y512",
+      large: "https://p1.music.126.net/artist.jpg?param=1024y1024",
+    },
   });
   assert.deepEqual(detail.tracks.map((item) => item.id), ["186016"]);
   assert.deepEqual(plain(detail.albums.map((item) => item.id)), ["18905"]);
@@ -461,30 +496,23 @@ test("home：推荐歌单、推荐新歌与发现入口，新歌失败不影响�
   const home = await r.plugin.home();
   assert.equal(home.title, "网易云音乐");
   assert.equal(home.subtitle, "免登录曲库 · 自动切换音源");
-  assert.equal(home.sections.length, 3);
+  assert.equal(home.sections.length, 2);
   assert.equal(home.sections[0].title, "推荐新歌");
   assert.equal(home.sections[0].style, "songs");
   assert.equal(home.sections[0].tracks[0].id, "186016");
   assert.equal(home.sections[1].title, "推荐歌单");
   assert.equal(home.sections[1].style, "shelf");
   assert.equal(home.sections[1].playlists[0].name, "测试歌单");
-  assert.equal(home.sections[2].title, "发现音乐");
-  assert.deepEqual(plain(home.sections[2].links), [
-    { title: "排行榜", page: "charts" },
-    { title: "最新专辑", page: "new-albums" },
-    { title: "热门歌单", page: "playlists:全部:0" },
-    { title: "音源网关", page: "sources" },
-  ]);
   assert.equal(eapiRequest(r, "/personalized/playlist").payload.limit, 24);
   assert.equal(eapiRequest(r, "/personalized/playlist").payload.total, true);
   assert.equal(eapiRequest(r, "/personalized/newsong").payload.limit, 12);
 
-  // 推荐新歌接口失败：降级为两段，不阻塞整个首页。
+  // 推荐新歌接口失败：降级为只剩推荐歌单，不阻塞整个首页。
   r.routes.length = 0;
   eapi(r, "/personalized/playlist", { code: 200, result: [] });
   eapi(r, "/personalized/newsong", () => status(503));
   const degraded = await r.plugin.home();
-  assert.deepEqual(plain(degraded.sections.map((section) => section.title)), ["推荐歌单", "发现音乐"]);
+  assert.deepEqual(plain(degraded.sections.map((section) => section.title)), ["推荐歌单"]);
 
   // 推荐歌单失败是硬错误。
   r.routes.length = 0;
@@ -501,16 +529,20 @@ test("browse：排行榜、新专辑、top 详情与非法页面", async () => {
   assert.equal(charts.title, "排行榜");
   assert.equal(charts.sections[0].style, "grid");
   assert.equal(charts.sections[0].playlists[0].name, "热歌榜");
+  assert.deepEqual(plain(charts.filters[0].filter((choice) => choice.selected).map((choice) => choice.title)), ["排行榜"]);
 
   const newest = await r.plugin.browse({ page: "new-albums" });
   assert.equal(newest.title, "最新专辑");
   assert.equal(newest.sections[0].style, "grid");
   assert.equal(newest.sections[0].albums[0].id, "18905");
+  assert.deepEqual(plain(newest.filters[0].filter((choice) => choice.selected).map((choice) => choice.title)), ["最新专辑"]);
 
   // 默认页等价于 playlists:全部:0。
   eapi(r, "/playlist/list", { code: 200, playlists: [rawPlaylist()], more: false });
   const defaultPage = await r.plugin.browse({});
   assert.equal(defaultPage.title, "热门歌单");
+  assert.equal(defaultPage.filters[0][0].page, "playlists:全部:0");
+  assert.equal(defaultPage.filters[0][0].selected, true);
   const defaultPayload = eapiRequest(r, "/playlist/list", true).payload;
   assert.equal(defaultPayload.cat, "全部");
   assert.equal(defaultPayload.offset, 0);
@@ -526,6 +558,7 @@ test("browse：排行榜、新专辑、top 详情与非法页面", async () => {
   assert.equal(top.title, "测试歌单");
   assert.equal(top.sections[0].tracks[0].id, "1");
   assert.equal(eapiRequest(r, "/v6/playlist/detail", true).payload.id, "3778678");
+  assert.deepEqual(plain(top.filters[0].filter((choice) => choice.selected).map((choice) => choice.title)), ["排行榜"]);
 
   // 非法页面：不发请求。
   r.requests.length = 0;
@@ -544,9 +577,15 @@ test("browse playlists 分页：分类、偏移、tabs 与下一页链接", asyn
   assert.equal(page.title, "热门歌单");
   assert.equal(page.sections[0].style, "grid");
   assert.equal(page.sections[0].playlists[0].id, "999");
-  // 3.0.0 起宿主把 filters 画成标签行；不再同时给 section.links，避免同一个入口出现两次。
+  // 首页不再产出 links；发现页入口统一放在 filters 第一行，下一页各占一行。
   assert.equal(page.sections.length, 1);
   assert.deepEqual(plain(page.filters), [
+    [
+      { title: "热门歌单", page: "playlists:华语:30", selected: true },
+      { title: "排行榜", page: "charts", selected: false },
+      { title: "最新专辑", page: "new-albums", selected: false },
+      { title: "音源网关", page: "sources", selected: false },
+    ],
     [{ title: "下一页", page: "playlists:华语:60" }],
   ]);
   const payload = eapiRequest(r, "/playlist/list").payload;
@@ -566,6 +605,8 @@ test("browse playlists 分页：分类、偏移、tabs 与下一页链接", asyn
     "playlists:电子:0",
   ]);
   assert.deepEqual(plain(page.tabs.filter((tab) => tab.selected).map((tab) => tab.title)), ["华语"]);
+  assert.equal(page.filters.length, 2);
+  assert.equal(page.filters[1][0].title, "下一页");
 
   // 未知分类回退到「全部」。
   await r.plugin.browse({ page: "playlists:不存在的分类:0" });
@@ -576,6 +617,7 @@ test("browse playlists 分页：分类、偏移、tabs 与下一页链接", asyn
   eapi(r, "/playlist/list", { code: 200, playlists: [], more: false });
   const last = await r.plugin.browse({ page: "playlists:华语:0" });
   assert.equal(last.sections.length, 1);
+  assert.equal(last.filters.length, 1, "没有下一页时只保留发现页入口");
 });
 
 test("models：缺省字段、release/kind 与元数据缓存上限", async () => {
